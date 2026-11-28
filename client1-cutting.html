@@ -396,6 +396,7 @@
     .sheet tfoot .v { text-align:right; font-family:'IBM Plex Mono',monospace; font-weight:600; }
     .sheet tfoot .grand td { border-top:0.6mm solid #2A2620; font-size:13pt; font-weight:700;
                              padding-top:2.5mm; }
+    body:not(.rcpt) .sheet.hasadv { display:flex !important; flex-direction:column; min-height:266mm; }
     .sheet .csband { display:flex; font-size:9.5pt; font-weight:700; margin:4.5mm 0 1.2mm; padding:1.1mm 2mm;
                      border-left:1.2mm solid #2A2620; background:#F5F1E6; break-after:avoid; }
     .sheet .csband .csr { margin-left:auto; font-weight:400; color:#4A4436; }
@@ -764,6 +765,7 @@
 
 
 <script src="app-config.js"></script>
+<script src="powered-by.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -5732,7 +5734,18 @@
     return Math.ceil(mm) + 2;
   }
 
-  function doPrint(container, filename) {
+  /* OHT Solutions ki "Powered by" patti — sirf wahan jahan withAd diya ho (Service Invoice, Delivery Challan A4).
+     powered-by.js na mile ya Settings mein band ho to kuch nahi lagta. */
+  function adOn() {
+    return !!(window.OHT_AD && window.OHT_AD.ON && appSettings.print_powered_by !== false);
+  }
+  function doPrint(container, filename, withAd) {
+    var oldAd = container.querySelector ? container.querySelector('.adv') : null;
+    if (oldAd) oldAd.remove();
+    container.classList.remove('hasadv');
+    if (withAd && adOn()) {
+      try { container.insertAdjacentHTML('beforeend', window.OHT_AD.html()); container.classList.add('hasadv'); } catch (e) {}
+    }
     var oldTitle = document.title;
     var oldTop = (function () {
       try { return window.top && window.top !== window ? window.top.document.title : oldTitle; }
@@ -5840,7 +5853,7 @@
       '<div class="foot"><div class="sign">Prepared by</div><div class="sign">Driver</div>' +
       '<div class="sign">Received by</div></div>';
 
-    doPrint($('sheet'), fileSafe(d.dno) + '-' + fileSafe(p ? p.name : 'Party') + '-' + fileDate(d.ddate));
+    doPrint($('sheet'), fileSafe(d.dno) + '-' + fileSafe(p ? p.name : 'Party') + '-' + fileDate(d.ddate), true);
   }
   var readyCache = {};   // output_id -> cutting size ki tafseel, challan print ke liye
   /* "580 x 2440 mm" ya sirf "580 mm" — length na ho to sirf width */
@@ -5938,7 +5951,7 @@
         (taxOn ? '<th class="r" style="width:16mm">Tax</th>' : '') +
         '<th class="r" style="width:28mm">Amount</th></tr></thead>' +
         '<tbody>' + rows + '</tbody><tfoot>' + foot + '</tfoot></table>' + tail;
-      doPrint($('sheet'), pname);
+      doPrint($('sheet'), pname, true);
       return;
     }
 
@@ -6040,7 +6053,7 @@
           '<th class="r" style="width:16mm">Qty</th><th class="r" style="width:20mm">Rate</th>' +
           (taxOn ? '<th class="r" style="width:14mm">Tax</th>' : '') +
           '<th class="r" style="width:26mm">Amount</th></tr></thead><tbody>' + trs + '</tbody><tfoot>' + totFoot + '</tfoot></table>' + tail;
-        doPrint($('sheet'), pname);
+        doPrint($('sheet'), pname, true);
       });
     }).catch(function (e) { sayErr(e, 'print'); });
   }

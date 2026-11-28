@@ -1020,6 +1020,9 @@
     <div class="f"><label>Bill ke neeche shartein</label>
       <textarea id="stTerms" rows="3" placeholder="Jaise: Maal wapas nahi hoga. Payment 30 din mein."></textarea>
       <div class="hint">Yeh har bill, quotation aur service invoice ke neeche chapta hai.</div></div>
+    <div class="f" id="stAdWrap" style="display:none"><label style="display:flex;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600">
+      <input type="checkbox" id="stAd" style="width:auto"> "Powered by OHT Solutions" patti chhapein</label>
+      <div class="hint">Service Invoice aur Delivery Challan ki A4 print ke neeche (logo, website, WhatsApp QR).</div></div>
 
     <div class="acts">
       <button class="btn" id="setupClose">Close</button>
@@ -4442,6 +4445,9 @@
       $('stSale').value  = appSettings.sale_prefix || 'S';
       $('stBuy').value   = appSettings.purchase_prefix || 'P';
       $('stTerms').value = appSettings.print_terms || '';
+      // switch tab dikhta hai jab db/42 chal chuki ho (column mojood ho)
+      $('stAdWrap').style.display = ('print_powered_by' in appSettings) ? '' : 'none';
+      $('stAd').checked = appSettings.print_powered_by !== false;
       $('stFy').innerHTML = MONTH_NAMES.map(function (nm, i) {
         return '<option value="' + (i + 1) + '"' +
                (Number(appSettings.fy_start_month) === i + 1 ? ' selected' : '') + '>' + nm + '</option>';
@@ -5173,13 +5179,15 @@
     var sp = $('stSale').value.trim(), bp = $('stBuy').value.trim();
     if (!sp || !bp) { toast('Dono prefix bharein', true); return; }
     var btn = $('setupSave'); btn.disabled = true; btn.textContent = 'Saving\u2026';
-    sb.from('app_settings').update({
+    var upd = {
       currency_code:$('stCur').value.trim() || 'PKR',
       currency_symbol:$('stSym').value.trim() || 'Rs',
       fy_start_month:Number($('stFy').value) || 7,
       sale_prefix:sp, purchase_prefix:bp,
       print_terms:$('stTerms').value
-    }).eq('id', 1).select('id').then(function (r) {
+    };
+    if ('print_powered_by' in appSettings) upd.print_powered_by = $('stAd').checked;   // sirf jab column ho (db/42)
+    sb.from('app_settings').update(upd).eq('id', 1).select('id').then(function (r) {
       btn.disabled = false; btn.textContent = 'Save';
       if (r.error) { sayErr(r.error, 'save'); return; }
       // RLS mana kare to error nahi aata — 0 rows wapas aati hain. Chup-chaap "save ho gayin" na kahein.
