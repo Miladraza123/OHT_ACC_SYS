@@ -116,6 +116,8 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.48 | Party Coil Stock → **Download PDF** | Seedhi PDF file download hoti hai (`Party-Coil-Stock-active-DD-Mon-YYYY.pdf`): wahi layout, har page par header aur "Page 1 of N". PDF pehli dafa internet se library laati hai — internet na ho to Print → Save as PDF |
 | 3.49 | Party ledger (Masters → party → Ledger): Sale / Purchase / Service Invoice ke neeche **Details ▾** | Click par bill ki tafseel khulti hai (Sale: item, qty, unit, rate, amount; Service Invoice: coil, job, challan, thk, material, qty × rate, basis, amount). Details dabane se bill nahi khulta; bill kholne ke liye baqi row par tap |
 | 3.50 | Party ledger **Print** | Har bill ki tafseel hamesha khuli; Date aur Balance ek line mein; Debit/Credit/Balance saaf alag; aakhir mein Closing balance |
+| 3.51 | Service Invoice aur Delivery Challan **Print** (A4) | Page ke bilkul neeche patti: OHT Solutions logo, "Powered by OHT Solutions", www.ohtsolution.com aur WhatsApp ka QR (beech mein chhota WhatsApp nishan). QR phone se scan karein — 923323403985 ki chat khulti hai. Lambi invoice mein patti sirf aakhri page par |
+| 3.52 | Masters → Company Setup → **"Powered by OHT Solutions" patti chhapein** (db/42 ke baad dikhta hai) | Band karein → invoice/challan par patti nahi aati; dobara chalu karein to aa jati hai. Baqi prints (inward, job, bill) par kabhi nahi |
 
 ---
 
@@ -223,3 +225,4 @@ wo kaam kar lega jo usay nahi karna chahiye.
 | Cutting Job mein "+ Sub Order" nahi / Invoice mein sirf poore job | `db/39_job_sub_orders.sql` reh gaya hai |
 | Invoice ki charge line par "Kis job ka charge" nahi aata | `db/40_invoice_line_job.sql` reh gaya hai |
 | Daily Ledger mein Invoice button par "SQL 41 chalani hai" / bill par PARTIAL nahi aata | `db/41_doc_payment_links.sql` reh gaya hai |
+| Company Setup mein "Powered by" ka switch nahi dikhta (patti phir bhi chhapti hai) | `db/42_print_powered_by.sql` reh gaya hai (optional) |
