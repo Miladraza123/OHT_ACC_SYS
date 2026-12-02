@@ -118,6 +118,12 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.50 | Party ledger **Print** | Har bill ki tafseel hamesha khuli; Date aur Balance ek line mein; Debit/Credit/Balance saaf alag; aakhir mein Closing balance |
 | 3.51 | Service Invoice aur Delivery Challan **Print** (A4) | Page ke bilkul neeche patti: OHT Solutions logo, "Powered by OHT Solutions", www.ohtsolution.com aur WhatsApp ka QR (beech mein chhota WhatsApp nishan). QR phone se scan karein — 923323403985 ki chat khulti hai. Lambi invoice mein patti sirf aakhri page par |
 | 3.52 | Masters → Company Setup → **"Powered by OHT Solutions" patti chhapein** (db/42 ke baad dikhta hai) | Band karein → invoice/challan par patti nahi aati; dobara chalu karein to aa jati hai. Baqi prints (inward, job, bill) par kabhi nahi |
+| 3.53 | Material Returns → ek return kholein → **Print** | "RETURN CHALLAN": MR number, party, gaari, coil, material, thk, width, coil ka wazan, **wapas (KG)**, abhi baqi bina kata; koi charge nahi; neeche Prepared / Driver / Received aur OHT patti |
+| 3.54 | Ek coil ka maal do dafa wapas (jaise 5000 mein se 2500, phir 2000) | Do alag MR, har ka apna challan; coil par bina kata 500 bachta hai; hadd se zyada likhein to save nahi hota |
+| 3.55 | Material Return ke neeche **Billing** card → "Charge ka bill banayein" | Naya Service Invoice khulta hai: party aur MR pehle se bhare; koi bhi charge likh kar save; MR par "BILLED SV-xxxx" |
+| 3.56 | Billed MR cancel karna | Nahi hota (pehle invoice cancel karein). Invoice cancel karein → MR dobara "BILL NAHI BANA" |
+| 3.57 | "Bina bill ke band karein" / "Dobara kholein" | MR par "BINA BILL KE BAND"; invoice ke "+ Material Return" mein nahi aata; dobara khol dein to aa jata hai |
+| 3.58 | Service Invoice → **+ Material Return chunein** (kai MR ek invoice par) | Sirf is party ke unbilled MR; invoice print par "Material Return: MR-0001 (2,500 kg), MR-0002 (2,000 kg)" |
 
 ---
 
@@ -226,3 +232,4 @@ wo kaam kar lega jo usay nahi karna chahiye.
 | Invoice ki charge line par "Kis job ka charge" nahi aata | `db/40_invoice_line_job.sql` reh gaya hai |
 | Daily Ledger mein Invoice button par "SQL 41 chalani hai" / bill par PARTIAL nahi aata | `db/41_doc_payment_links.sql` reh gaya hai |
 | Company Setup mein "Powered by" ka switch nahi dikhta (patti phir bhi chhapti hai) | `db/42_print_powered_by.sql` reh gaya hai (optional) |
+| Material Return par Billing card / Invoice mein "+ Material Return" nahi aata | `db/43_material_return_billing.sql` reh gaya hai |

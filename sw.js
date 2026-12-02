@@ -7,7 +7,7 @@
    nahi. Version badhane ke liye sirf CACHE_VERSION number badlein.
    ═══════════════════════════════════════════════════════════════ */
 
-var CACHE_VERSION = 'oht-qtc-v24';
+var CACHE_VERSION = 'oht-qtc-v25';
 
 var SHELL_FILES = [
   './',

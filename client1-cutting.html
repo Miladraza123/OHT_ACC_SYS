@@ -1162,8 +1162,32 @@
       subOrders = r[8].error ? subOrders : (r[8].data || []);
       transfersMissing = !!(r[9] && r[9].error);
       transfers = (r[9] && !r[9].error) ? (r[9].data || []) : transfers;
-    });
+    }).then(loadReturnLinks);
   }
+
+  /* Material Return ka bill (db/43). Table na ho to yeh suhulat bas chup rehti hai. */
+  var retBillOk = false, retLinks = {};      // retLinks: return_id -> { invoice_id, sino } (sirf ZINDA invoice)
+  function loadReturnLinks() {
+    return sb.from('service_invoice_returns').select('invoice_id,return_id').limit(20000).then(function (r) {
+      retBillOk = !r.error; retLinks = {};
+      if (r.error) return;
+      var rows = r.data || [], ids = [];
+      rows.forEach(function (x) { if (ids.indexOf(x.invoice_id) < 0) ids.push(x.invoice_id); });
+      var chunks = [];
+      for (var i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+      return Promise.all(chunks.map(function (ch) {
+        return sb.from('service_invoices').select('id,sino,status,deleted_at').in('id', ch);
+      })).then(function (rs) {
+        var inv = {};
+        rs.forEach(function (x) { (x.data || []).forEach(function (v) { inv[v.id] = v; }); });
+        rows.forEach(function (x) {
+          var v = inv[x.invoice_id];
+          if (v && !v.deleted_at && v.status !== 'cancelled') retLinks[x.return_id] = { invoice_id:x.invoice_id, sino:v.sino };
+        });
+      });
+    }).catch(function () { retBillOk = false; });
+  }
+  var invReturns = [];     // is invoice par bill hone wale Material Returns: [{ return_id }]
 
   function loadAll() {
     if (!sb || loading) return Promise.resolve();
@@ -1799,7 +1823,7 @@
         '<div class="mid"><div class="nm">' + esc(nameOf(parties, d.party_id)) + '</div>' +
         '<div class="sub">' + fmtDate(d.rdate) +
         (d.status === 'cancelled' ? ' \u00b7 <span class="pill cancelled">Cancelled</span>' : '') + '</div></div>' +
-        '<div class="amt"></div></div>';
+        '<div class="amt">' + retBillPill(d) + '</div></div>';
     }).join('') + '</div>';
     wireDocSeg(el, 'returns');
     wireOpen(el, openReturn);
@@ -1916,7 +1940,7 @@
     $('edBody').innerHTML = html;
     // Print sirf save shuda documents par — naye par chhapne ko kuch hai hi nahi
     $('edPrint').style.display =
-      (doc && (kind === 'challan' || kind === 'invoice' || kind === 'inward' || kind === 'job' || kind === 'transfer'))
+      (doc && (kind === 'challan' || kind === 'invoice' || kind === 'inward' || kind === 'job' || kind === 'transfer' || kind === 'return'))
         ? '' : 'none';
     // Save ki visibility HAR DAFA reset karo. Warna ek dafa koi read-only
     // document (jaise coil ki tafseel) kholne ke baad Save hamesha ke liye
@@ -3261,6 +3285,88 @@
 
   /* ---------- Material Return (raw) ---------- */
   var retLines = [];
+  function retBillState(d) {
+    if (!retBillOk || !d || d.status === 'cancelled') return null;
+    if (retLinks[d.id]) return 'billed';
+    return d.bill_closed ? 'closed' : 'open';
+  }
+  function retBillPill(d) {
+    var st = retBillState(d);
+    if (st === 'billed') return '<span class="pill active">BILLED ' + esc(retLinks[d.id].sino || '') + '</span>';
+    if (st === 'closed') return '<span class="pill">BINA BILL</span>';
+    return '';
+  }
+  /* Material Return ke neeche "Billing" card: bill banayein / bina bill ke band karein / invoice kholein */
+  function drawRetBilling(d) {
+    var st = retBillState(d); if (!st) return;
+    var l = retLinks[d.id] || null;
+    var badge = st === 'billed' ? 'BILLED \u00b7 ' + esc(l.sino || '') : st === 'closed' ? 'BINA BILL KE BAND' : 'BILL NAHI BANA';
+    var btns = '';
+    if (st === 'open') {
+      if (can('service_invoice_create')) btns += '<button class="btn pri" id="mrBill" style="flex:1;min-width:190px">Charge ka bill banayein</button>';
+      if (can('cutting_return_create')) btns += '<button class="btn" id="mrClose">Bina bill ke band karein</button>';
+    } else if (st === 'closed') {
+      if (can('cutting_return_create')) btns += '<button class="btn" id="mrReopen">Dobara kholein</button>';
+    } else if (can('service_invoice_view')) btns += '<button class="btn" id="mrOpenInv">Invoice kholein</button>';
+    var card = document.createElement('div'); card.className = 'card'; card.id = 'mrBillCard';
+    card.innerHTML = '<div class="ttl">Billing</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">' +
+      '<span class="pill ' + (st === 'billed' ? 'active' : 'draft') + '">' + badge + '</span>' +
+      '<span style="font-size:12px;color:var(--mute)">' + (st === 'open' ? 'Charge (loading, uthai, kiraya...) lena ho to bill banayein, warna band karein'
+        : st === 'closed' ? 'Is par koi charge nahi liya gaya' : 'Is ko cancel karne se pehle wo invoice cancel karein') + '</span></div>' +
+      (btns ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + btns + '</div>' : '');
+    $('edBody').appendChild(card);
+    function setClosed(v) {
+      sb.from('material_returns').update({ bill_closed:v }).eq('id', d.id).select('id').then(function (r) {
+        if (r.error) { sayErr(r.error, 'Save'); return; }
+        if (!r.data || !r.data.length) { toast('Badal nahi saka \u2014 ijazat nahi', true); return; }
+        toast(v ? 'Bina bill ke band kar diya' : 'Dobara khol diya'); closeEd(); loadAll();
+      });
+    }
+    if ($('mrBill')) $('mrBill').addEventListener('click', function () { var id = d.id, pid = d.party_id; closeEd(); newInvoiceFor(pid, [id]); });
+    if ($('mrClose')) $('mrClose').addEventListener('click', function () { setClosed(true); });
+    if ($('mrReopen')) $('mrReopen').addEventListener('click', function () { setClosed(false); });
+    if ($('mrOpenInv')) $('mrOpenInv').addEventListener('click', function () { var iid = l.invoice_id; closeEd(); openInvoice(iid); });
+  }
+  /* Return Challan — bina kata maal wapas dene ka kaagaz (A4 / PDF). Charge is par nahi, sirf invoice par. */
+  function printReturn() {
+    if (!doc) return;
+    var d = doc, p = byId(parties, d.party_id);
+    var good = retLines.filter(function (l) { return l.coil_id && num(l.return_weight) > 0; });
+    if (!good.length) { toast('Is return mein koi coil nahi', true); return; }
+    var need = good.map(function (l) { return l.coil_id; }).filter(function (id) { return !byId(coils, id); });
+    var load = need.length ? sb.from('coils').select('*').in('id', need) : Promise.resolve({ data:[] });
+    load.then(function (cr) {
+      var extra = cr.data || [];
+      function coilOf(id) { return byId(coils, id) || byId(extra, id); }
+      var tot = 0;
+      var rows = good.map(function (l, i) {
+        var c = coilOf(l.coil_id) || {};
+        tot += num(l.return_weight);
+        return '<tr><td class="c">' + (i + 1) + '</td>' +
+          '<td>' + esc(c.coil_serial || '') + (c.party_coil_ref ? '<div style="font-size:8.5pt;color:#9C9384">Ref ' + esc(c.party_coil_ref) + '</div>' : '') + '</td>' +
+          '<td>' + esc([c.material_type, c.grade].filter(Boolean).join(' / ')) + '</td>' +
+          '<td class="c">' + esc(c.thickness_mm || '') + '</td><td class="c">' + esc(c.width_mm || '') + '</td>' +
+          '<td class="r">' + kg(c.received_weight) + '</td>' +
+          '<td class="r"><b>' + kg(l.return_weight) + '</b></td>' +
+          '<td class="r">' + kg(c.raw_balance) + '</td></tr>';
+      }).join('');
+      var foot = '<tr class="grand"><td colspan="6" class="k">Total wapas</td><td class="v">' + kg(tot) + ' KG</td><td></td></tr>';
+      $('sheet').innerHTML =
+        firmHead(defFirm(), 'Return Challan', d.rno, d.rdate) +
+        partyBlock('Returned to', p, metaBlock([
+          ['Warehouse', nameOf(warehouses, d.warehouse_id, '')], ['Vehicle', d.vehicle_no]
+        ])) +
+        '<table><thead><tr><th class="c" style="width:8mm">#</th><th>Coil</th><th>Material</th>' +
+        '<th class="c" style="width:14mm">Thk mm</th><th class="c" style="width:16mm">Width</th>' +
+        '<th class="r" style="width:22mm">Coil weight</th><th class="r" style="width:24mm">Wapas (KG)</th>' +
+        '<th class="r" style="width:24mm">Abhi baqi</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody><tfoot>' + foot + '</tfoot></table>' +
+        '<div class="note">Yeh bina kata hua raw maal party ko wapas diya ja raha hai.' + (d.remarks ? '\n' + d.remarks : '') + '</div>' +
+        '<div class="foot"><div class="sign">Prepared by</div><div class="sign">Driver</div>' +
+        '<div class="sign">Received by</div></div>';
+      doPrint($('sheet'), fileSafe(d.rno) + '-' + fileSafe(p ? p.name : 'Party') + '-' + fileDate(d.rdate), true);
+    });
+  }
   function newReturn() { doc = null; retLines = [];
     openEd('New Material Return', 'return', returnForm({ rdate:todayPKT(), warehouse_id:defWarehouse() }), saveReturn);
     wireReturn(false);
@@ -3277,6 +3383,7 @@
              (d.status !== 'cancelled' && can('cutting_return_cancel')) ? cancelReturn : null);
       wireReturn(ro);
       $('edSave').style.display = ro ? 'none' : '';
+      drawRetBilling(d);
     });
   }
   function returnForm(d, ro) {
@@ -3736,7 +3843,7 @@
               ['foot','Per Foot'],['cut','Per Cut / Pass'],['fixed','Fixed Amount']];
 
   function newInvoice() {
-    doc = null; invLines = []; invJobs = [];
+    doc = null; invLines = []; invJobs = []; invReturns = [];
     var co = companies.filter(function (c) { return c.is_default; })[0] || companies[0];
     openEd('New Service Invoice', 'invoice',
            invoiceForm({ sidate:todayPKT(), company_id:co ? co.id : '' }), saveInvoice);
@@ -3747,8 +3854,10 @@
     doc = d;
     Promise.all([
       sb.from('service_invoice_lines').select('*').eq('invoice_id', id).order('line_no'),
-      sb.from('service_invoice_jobs').select('*').eq('invoice_id', id)
+      sb.from('service_invoice_jobs').select('*').eq('invoice_id', id),
+      retBillOk ? sb.from('service_invoice_returns').select('return_id').eq('invoice_id', id) : Promise.resolve({ data:[] })
     ]).then(function (r) {
+      invReturns = (r[2] && !r[2].error ? (r[2].data || []) : []).map(function (x) { return { return_id:x.return_id }; });
       invLines = (r[0].data || []).map(function (x) {
         return { _k:++lineSeq, id:x.id, service_category_id:x.service_category_id,
                  description:x.description || '', calc_method:x.calc_method,
@@ -3761,6 +3870,7 @@
              (d.status !== 'cancelled' && can('service_invoice_cancel')) ? cancelInvoice : null);
       wireInvoice(ro);
       $('edSave').style.display = ro ? 'none' : '';
+      fillRetWeights(function () { drawInvReturns(ro); });
     });
   }
   function invoiceForm(d, ro) {
@@ -3781,6 +3891,12 @@
       (ro ? '' : '<button class="addln" id="addInvJob" style="border-radius:9px;margin-top:8px">+ Unbilled jobs</button>') +
       '<div class="f" style="margin-top:9px"><div class="hint">Ek job sirf ek hi invoice par bill ho sakta hai. ' +
       'Kai jobs mila kar ek bill bhi ban sakta hai.</div></div></div>' +
+
+      (retBillOk ? '<div class="card"><div class="ttl">Material Return (bina kata maal wapas) \u2014 charge ke liye</div>' +
+      '<div id="invReturns"></div>' +
+      (ro ? '' : '<button class="addln" id="addInvRet" style="border-radius:9px;margin-top:8px">+ Material Return chunein</button>') +
+      '<div class="f" style="margin-top:9px"><div class="hint">Ek Material Return sirf ek hi invoice par bill ho sakta hai. ' +
+      'Charge neeche "Charges" mein koi bhi likh sakte hain (loading, uthai, kiraya...).</div></div></div>' : '') +
 
       '<div class="card"><div class="ttl">Charges \u2014 rate aap khud likhein</div>' +
       '<div class="lines" id="invLines"></div>' +
@@ -3827,6 +3943,67 @@
         (ro ? '' : '<button class="rm" data-rmjob="' + esc(invKey(x)) + '" style="background:none;border:none;color:var(--mute);font-size:19px">×</button>') +
         '</div>';
     }).join('') + '</div>';
+  }
+  function retPrintTxt() {
+    return invReturns.map(function (x) { return byId(returns, x.return_id); }).filter(Boolean)
+      .sort(function (a, b) { return String(a.rno).localeCompare(String(b.rno)); })
+      .map(function (r) { return r.rno + (r._w ? ' (' + kg(r._w) + ' kg)' : ''); }).join(', ');
+  }
+  function drawInvReturns(ro) {
+    var box = $('invReturns'); if (!box) return;
+    if (!invReturns.length) { box.innerHTML = '<div class="hint">Koi Material Return link nahi. Charges phir bhi bill kar sakte hain.</div>'; return; }
+    box.innerHTML = '<div class="sel">' + invReturns.map(function (x) {
+      var r = byId(returns, x.return_id);
+      return '<div class="selrow" style="cursor:default">' +
+        '<div class="mid"><div class="nm">' + esc(r ? r.rno : 'Material Return') + '</div>' +
+        '<div class="sub">' + (r ? fmtDate(r.rdate) : '') + (r && r.vehicle_no ? ' \u00b7 ' + esc(r.vehicle_no) : '') + (r && r._w ? ' \u00b7 ' + kg(r._w) + ' kg' : '') + '</div></div>' +
+        (ro ? '' : '<button class="rm" data-rmret="' + esc(x.return_id) + '" style="background:none;border:none;color:var(--mute);font-size:19px">\u00d7</button>') +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  /* Is party ke wo Material Returns jo abhi kisi invoice par bill nahi aur "bina bill band" nahi */
+  function pickReturnsForInvoice() {
+    var pid = val('sParty');
+    if (!pid) { toast('Pehle party chunein', true); return; }
+    var rows = returns.filter(function (r) {
+      return r.party_id === pid && r.status !== 'cancelled' && !r.deleted_at && !r.bill_closed &&
+             (!retLinks[r.id] || (doc && retLinks[r.id].invoice_id === doc.id)) &&
+             !invReturns.some(function (x) { return x.return_id === r.id; });
+    });
+    if (!rows.length) { toast('Is party ka koi unbilled Material Return nahi'); return; }
+    sb.from('material_return_lines').select('return_id,return_weight').in('return_id', rows.map(function (r) { return r.id; })).then(function (lr) {
+      var wsum = {};
+      (lr.data || []).forEach(function (l) { wsum[l.return_id] = (wsum[l.return_id] || 0) + num(l.return_weight); });
+      rows.forEach(function (r) { r._w = wsum[r.id] || 0; });
+      openPicker('Unbilled Material Returns', rows, function (r) {
+        return { key:r.id, nm:r.rno, sub:fmtDate(r.rdate) + (r.vehicle_no ? ' \u00b7 ' + r.vehicle_no : ''), amt:kg(r._w) + ' kg' };
+      }, function (sel) {
+        sel.forEach(function (r) { invReturns.push({ return_id:r.id }); });
+        markDirty(); drawInvReturns(false);
+      });
+    });
+  }
+  /* Material Returns ka wazan (lines se) — invoice par dikhane aur print ke liye */
+  function fillRetWeights(done) {
+    var rs = invReturns.map(function (x) { return byId(returns, x.return_id); }).filter(Boolean);
+    if (!rs.length) { done(); return; }
+    sb.from('material_return_lines').select('return_id,return_weight').in('return_id', rs.map(function (r) { return r.id; })).then(function (lr) {
+      var wsum = {};
+      (lr.data || []).forEach(function (l) { wsum[l.return_id] = (wsum[l.return_id] || 0) + num(l.return_weight); });
+      rs.forEach(function (r) { r._w = wsum[r.id] || 0; });
+      done();
+    });
+  }
+  /* "Charge ka bill banayein" (Material Return se) — party aur return pehle se bhare hue */
+  function newInvoiceFor(partyId, returnIds) {
+    newInvoice();
+    if ($('sParty')) $('sParty').value = partyId;
+    invReturns = (returnIds || []).map(function (id) { return { return_id:id }; });
+    fillRetWeights(function () { drawInvReturns(false); });
+    drawInvReturns(false);
+    markDirty();
+    // pehli charge ki line khud khol do — service aur rate user likhega
+    if (!invLines.length && $('addInvLine')) $('addInvLine').click();
   }
   function drawInvLines(ro) {
     var dis = ro ? ' disabled' : '';
@@ -3895,7 +4072,7 @@
         (due > 0 ? 'Baqi' : 'Poora mil gaya') + '</span><span class="v">' + money(Math.abs(due)) + '</span></div>';
   }
   function wireInvoice(ro) {
-    drawInvJobs(ro); drawInvLines(ro);
+    drawInvJobs(ro); drawInvLines(ro); drawInvReturns(ro);
     if (ro) return;
     ['sDate','sCo','sNarr'].forEach(function (id) { if ($(id)) $(id).addEventListener('input', markDirty); });
     ['sDisc'].forEach(function (id) {
@@ -3905,7 +4082,7 @@
       this.classList.toggle('on'); markDirty(); updateInvSum();
     });
     $('sParty').addEventListener('change', function () {
-      invJobs = []; syncLineJobs(); markDirty(); drawInvJobs(false);
+      invJobs = []; invReturns = []; syncLineJobs(); markDirty(); drawInvJobs(false); drawInvReturns(false);
     });
     $('invJobs').addEventListener('click', function (e) {
       var jid = e.target.getAttribute('data-rmjob'); if (!jid) return;
@@ -3913,6 +4090,12 @@
       syncLineJobs(); markDirty(); drawInvJobs(false);
     });
     if ($('addInvJob')) $('addInvJob').addEventListener('click', pickUnbilledJobs);
+    if ($('addInvRet')) $('addInvRet').addEventListener('click', pickReturnsForInvoice);
+    if ($('invReturns')) $('invReturns').addEventListener('click', function (e) {
+      var rid = e.target.getAttribute('data-rmret'); if (!rid) return;
+      invReturns = invReturns.filter(function (x) { return x.return_id !== rid; });
+      markDirty(); drawInvReturns(false);
+    });
     $('invLines').addEventListener('input', function (e) {
       var f = e.target.getAttribute('data-f'); if (!f) return;
       var k = num(e.target.closest('.ln').getAttribute('data-k'));
@@ -4039,6 +4222,14 @@
         }));
       }).then(function (r3) {
         if (r3 && r3.error) throw r3.error;
+        if (!retBillOk) return { error:null };
+        return sb.from('service_invoice_returns').delete().eq('invoice_id', inv.id).then(function (rd2) {
+          if (rd2.error) throw rd2.error;
+          if (!invReturns.length) return { error:null };
+          return sb.from('service_invoice_returns').insert(invReturns.map(function (x) { return { invoice_id:inv.id, return_id:x.return_id }; }));
+        });
+      }).then(function (r4) {
+        if (r4 && r4.error) throw r4.error;
         // agli dafa ke liye rate yaad rakh lo — sirf tajweez ke tor par
         good.forEach(function (l) {
           if (l.service_category_id && num(l.rate) > 0) {
@@ -4053,7 +4244,7 @@
   }
   function cancelInvoice() {
     confirmBox('Invoice cancel karein?',
-      'Party ke ledger se yeh raqam nikal jayegi aur jobs dobara bill ho sakenge.', 'Cancel karein')
+      'Party ke ledger se yeh raqam nikal jayegi aur jobs / Material Returns dobara bill ho sakenge.', 'Cancel karein')
       .then(function (ok) {
         if (!ok) return;
         sb.from('service_invoices').update({ status:'cancelled' }).eq('id', doc.id).then(function (r) {
@@ -5880,6 +6071,9 @@
   /* ---------- Service Invoice ---------- */
   function printInvoice() {
     if (!doc) return;
+    if (invReturns.some(function (x) { var r = byId(returns, x.return_id); return r && r._w == null; })) {
+      fillRetWeights(function () { printInvoice(); }); return;
+    }
     var d = doc, p = byId(parties, d.party_id);
     var good = invLines.filter(function (l) { return num(l.qty) > 0; });
     if (!good.length) { toast('Pehle charge add karein', true); return; }
@@ -5943,6 +6137,7 @@
       $('sheet').innerHTML = head +
         partyBlock('Billed to', p, metaBlock([
           ['Jobs', jobList.join(', ')],
+          ['Material Return', retPrintTxt()],
           [taxOn && p && p.ntn ? 'NTN' : '', taxOn && p && p.ntn ? p.ntn : '']
         ])) +
         '<table><thead><tr><th class="c" style="width:8mm">#</th><th>Service</th>' +
@@ -6047,7 +6242,7 @@
         if (due)  totFoot += trow('Balance receivable', money(due));
 
         $('sheet').innerHTML = head +
-          partyBlock('Billed to', p, metaBlock([[taxOn && p && p.ntn ? 'NTN' : '', taxOn && p && p.ntn ? p.ntn : '']])) +
+          partyBlock('Billed to', p, metaBlock([['Material Return', retPrintTxt()], [taxOn && p && p.ntn ? 'NTN' : '', taxOn && p && p.ntn ? p.ntn : '']])) +
           '<table style="margin-top:3mm"><thead><tr><th class="c" style="width:8mm">#</th><th>Coil</th><th>Material</th>' +
           '<th class="c" style="width:14mm">Thk mm</th><th class="c" style="width:20mm">Basis</th>' +
           '<th class="r" style="width:16mm">Qty</th><th class="r" style="width:20mm">Rate</th>' +
@@ -6320,6 +6515,7 @@
     else if (edKind === 'invoice') printInvoice();
     else if (edKind === 'inward') printInward();
     else if (edKind === 'transfer') printTransfer();
+    else if (edKind === 'return') printReturn();
     else if (edKind === 'job') $('printPick').classList.add('on');
   });
 

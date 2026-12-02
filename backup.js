@@ -641,7 +641,7 @@ const RESTORE_ORDER = [
   'delivery_challans', 'delivery_challan_lines',
   'material_returns', 'material_return_lines',
   'service_invoices', 'service_invoice_lines',
-  'service_invoice_jobs', 'service_invoice_challans',
+  'service_invoice_jobs', 'service_invoice_challans', 'service_invoice_returns',
   'stock_conversions', 'stock_conversion_inputs', 'stock_conversion_outputs',
   'doc_payment_links'
 ];
