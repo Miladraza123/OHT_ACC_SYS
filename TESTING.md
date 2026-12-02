@@ -124,6 +124,8 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.56 | Billed MR cancel karna | Nahi hota (pehle invoice cancel karein). Invoice cancel karein → MR dobara "BILL NAHI BANA" |
 | 3.57 | "Bina bill ke band karein" / "Dobara kholein" | MR par "BINA BILL KE BAND"; invoice ke "+ Material Return" mein nahi aata; dobara khol dein to aa jata hai |
 | 3.58 | Service Invoice → **+ Material Return chunein** (kai MR ek invoice par) | Sirf is party ke unbilled MR; invoice print par "Material Return: MR-0001 (2,500 kg), MR-0002 (2,000 kg)" |
+| 3.59 | Masters → Parties ki upar wali patti **To collect / To pay** | Sirf Customer, Supplier, Customer & Supplier ginte hain. Bank, Expense head, Other, Home account (aur apni banayi category) ka balance isme nahi aata |
+| 3.60 | Masters → **Trial Balance** | Upar 3 button: Customer / Supplier (pehle se khula), Baqi accounts, Sab. Har button mein category ke heading (Customer, Supplier, Bank, Expense head, Home account...) aur apna alag Total to collect / Total to pay; Sab = dono ka jod |
 
 ---
 

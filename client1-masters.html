@@ -419,6 +419,13 @@
     .psheet .dx { font-size:7pt; color:#9C9384; padding:.6mm 0 0; }
   }
 
+  .tbtabs { display:flex; gap:6px; margin:0 0 10px; }
+  .tbtabs button { flex:1; padding:8px 6px; border:1px solid var(--line); border-radius:8px; background:#fff;
+                   font-weight:600; font-size:12.5px; color:var(--slate); }
+  .tbtabs button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .tbh { margin:12px 0 4px; padding:5px 8px; background:var(--panel); border-left:3px solid var(--accent);
+         font-size:11px; letter-spacing:.8px; font-weight:700; color:var(--slate); text-transform:uppercase; display:flex; }
+  .tbh span:last-child { margin-left:auto; font-weight:400; letter-spacing:0; text-transform:none; color:var(--mute); }
   .totbar { flex:none; display:flex; background:var(--paper); border-bottom:1px solid var(--hair); }
   .totbar .seg { flex:1; padding:8px 11px; border-right:1px solid var(--hair); }
   .totbar .seg:last-child { border-right:none; }
@@ -891,6 +898,11 @@
   <div class="box" style="max-width:480px">
     <h4>Trial Balance</h4>
     <p style="margin-bottom:10px">Har party ka net balance — kitna dena hai (Dr), kitna lena hai (Cr). Ye "To Collect"/"To Pay" ka detailed breakdown hai, is liye Dr aur Cr ka aapas mein barabar hona zaroori nahi.</p>
+    <div class="tbtabs" id="tbTabs">
+      <button type="button" data-tab="cs" class="on">Customer / Supplier</button>
+      <button type="button" data-tab="rest">Baqi accounts</button>
+      <button type="button" data-tab="all">Sab</button>
+    </div>
     <div id="tbList" style="max-height:50vh;overflow:auto"></div>
     <div id="tbTotals" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hair);
          font-size:13px;color:var(--slate);display:none"></div>
@@ -1473,6 +1485,7 @@
   }
 
   /* ---------- shapes ---------- */
+  var CS_KINDS = ['customer', 'supplier', 'both'];   // lena-dena wale — "To collect / To pay" aur Trial Balance ka pehla hissa
   var KINDS = [['customer','Customer'], ['supplier','Supplier'], ['both','Customer & Supplier'],
                ['expense','Expense head'], ['bank','Bank'], ['other','Other']];
   var ADD_KIND = '__addnew__';
@@ -1670,7 +1683,7 @@
     var dr = 0, cr = 0, supAdv = 0;
     db.parties.forEach(function (p) {
       var v = buildAccount(p).balance;
-      if (p.kind === 'bank' || p.kind === 'expense') return;
+      if (CS_KINDS.indexOf(p.kind) < 0) return;      // sirf Customer / Supplier / Customer & Supplier; baqi sab (bank, expense, other, aap ki banayi categories) bahar
       if (v > 0) {
         if (p.kind === 'supplier') supAdv += v; else dr += v;
       } else {
@@ -3842,6 +3855,7 @@
   /* ---------- Trial Balance — Supabase ke trial_balance() function se ---------- */
   function openTrialBalance() {
     $('tbModal').classList.add('on');
+    tbTab = 'cs';
     $('tbList').innerHTML = '<p style="color:var(--mute);font-size:13px">Loading\u2026</p>';
     $('tbTotals').style.display = 'none';
     sb.rpc('trial_balance').then(function (res) {
@@ -3854,20 +3868,54 @@
       $('tbList').innerHTML = '<p style="color:var(--mute);font-size:13px">' + esc(msg) + '</p>';
     });
   }
+  var tbRows = [], tbTab = 'cs';
   function renderTrialBalance(rows) {
+    if (rows) tbRows = rows;
     var box = $('tbList');
-    if (!rows.length) { box.innerHTML = '<p style="color:var(--mute);font-size:13px">Sab accounts clear hain \u2014 koi balance baaki nahi.</p>'; return; }
-    var dr = 0, cr = 0;
-    box.innerHTML = rows.map(function (r) {
-      var amt = Number(r.balance) || 0;
-      if (r.side === 'dr') dr += amt; else cr += amt;
-      var color = r.side === 'dr' ? '#0B6E99' : '#9B2C2C';
-      return '<div class="catrow"><span class="nm">' + esc(r.party_name) + '</span>' +
-             '<span style="font-weight:600;color:' + color + '">' + fmt(amt) + ' ' + r.side.toUpperCase() + '</span></div>';
-    }).join('');
+    document.querySelectorAll('#tbTabs button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === tbTab);
+    });
+    if (!tbRows.length) { box.innerHTML = '<p style="color:var(--mute);font-size:13px">Sab accounts clear hain \u2014 koi balance baaki nahi.</p>'; $('tbTotals').style.display = 'none'; return; }
+    var kindOf = {};
+    db.parties.forEach(function (p) { kindOf[p.id] = p.kind || 'other'; });
+    var list = tbRows.filter(function (r) {
+      var isCs = CS_KINDS.indexOf(kindOf[r.party_id] || 'other') > -1;
+      return tbTab === 'all' ? true : tbTab === 'cs' ? isCs : !isCs;
+    });
+    var dr = 0, cr = 0, html = '';
+    if (!list.length) {
+      html = '<p style="color:var(--mute);font-size:13px">' + (tbTab === 'cs' ? 'Customer / Supplier ka koi balance baaki nahi.' : 'Baqi accounts ka koi balance baaki nahi.') + '</p>';
+    } else {
+      // category ke hisaab se heading: pehle Customer, Supplier, Customer & Supplier, phir baqi
+      var by = {}, order = [];
+      list.forEach(function (r) {
+        var k = kindOf[r.party_id] || 'other';
+        if (!by[k]) { by[k] = []; order.push(k); }
+        by[k].push(r);
+      });
+      var rank = function (k) { var i = CS_KINDS.indexOf(k); return i > -1 ? i : 10 + allKinds().map(function (x) { return x[0]; }).indexOf(k); };
+      order.sort(function (a, b) { return rank(a) - rank(b); });
+      order.forEach(function (k) {
+        var g = by[k];
+        html += '<div class="tbh"><span>' + esc(kindLabel(k)) + '</span><span>' + g.length + (g.length === 1 ? ' account' : ' accounts') + '</span></div>';
+        html += g.map(function (r) {
+          var amt = Number(r.balance) || 0;
+          if (r.side === 'dr') dr += amt; else cr += amt;
+          var color = r.side === 'dr' ? '#0B6E99' : '#9B2C2C';
+          return '<div class="catrow"><span class="nm">' + esc(r.party_name) + '</span>' +
+                 '<span style="font-weight:600;color:' + color + '">' + fmt(amt) + ' ' + r.side.toUpperCase() + '</span></div>';
+        }).join('');
+      });
+    }
+    box.innerHTML = html;
     $('tbTotals').style.display = 'block';
-    $('tbTotals').innerHTML = 'Total to collect (Dr): <b>' + fmt(dr) + '</b> &nbsp;&middot;&nbsp; Total to pay (Cr): <b>' + fmt(cr) + '</b>';
+    $('tbTotals').innerHTML = (tbTab === 'cs' ? 'Customer / Supplier \u2014 ' : tbTab === 'rest' ? 'Baqi accounts \u2014 ' : 'Sab \u2014 ') +
+      'Total to collect (Dr): <b>' + fmt(dr) + '</b> &nbsp;&middot;&nbsp; Total to pay (Cr): <b>' + fmt(cr) + '</b>';
   }
+  $('tbTabs').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-tab]'); if (!b) return;
+    tbTab = b.getAttribute('data-tab'); renderTrialBalance();
+  });
   $('tbClose').addEventListener('click', function () { $('tbModal').classList.remove('on'); });
   $('tbBtn').addEventListener('click', openTrialBalance);
 
