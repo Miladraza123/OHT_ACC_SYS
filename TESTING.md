@@ -126,6 +126,8 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.58 | Service Invoice → **+ Material Return chunein** (kai MR ek invoice par) | Sirf is party ke unbilled MR; invoice print par "Material Return: MR-0001 (2,500 kg), MR-0002 (2,000 kg)" |
 | 3.59 | Masters → Parties ki upar wali patti **To collect / To pay** | Sirf Customer, Supplier, Customer & Supplier ginte hain. Bank, Expense head, Other, Home account (aur apni banayi category) ka balance isme nahi aata |
 | 3.60 | Masters → **Trial Balance** | Upar 3 button: Customer / Supplier (pehle se khula), Baqi accounts, Sab. Har button mein category ke heading (Customer, Supplier, Bank, Expense head, Home account...) aur apna alag Total to collect / Total to pay; Sab = dono ka jod |
+| 3.61 | Delivery Challan / Material Return / Service Invoice → **Print** | Pehle poochta hai: **A4 Print** ya **80mm Receipt** (54mm in teeno mein nahi; Cutting Job mein pehle jaisa A4/80mm/54mm) |
+| 3.62 | 80mm receipt (thermal printer par) | Upar firm ka naam, boxed title, tafseel; neeche dastakhat aur QR + "Powered by OHT Solutions". Parchi ki lambai maal ke hisaab se, ek hi parchi. Thermal printer par Margins None / paper 80mm rakhein; QR phone se scan karein |
 
 ---
 

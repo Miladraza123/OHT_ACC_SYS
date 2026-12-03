@@ -15,5 +15,11 @@ window.OHT_AD = (function () {
       '<div style="color:#5A5346">' + WEBSITE + '</div></div>' +
       '<div style="position:relative;width:17mm;height:17mm;background:#fff">' + QR + ICON + '</div></div>';
   }
-  return { ON: ON, html: html };
+  /* 80mm thermal parchi ke liye: sirf QR + chhota text, sab kali lakeer (rang nahi) */
+  function receipt() {
+    return '<div class="rc-pw" style="margin-top:4mm;border-top:0.3mm dashed #000;padding-top:2mm;display:flex;align-items:center;justify-content:center;gap:3mm;font-size:7pt;line-height:1.4">' +
+      '<div style="position:relative;width:17mm;height:17mm;flex:none;background:#fff">' + QR + ICON + '</div>' +
+      '<div>Powered by <b style="font-size:7.5pt">OHT Solutions</b><br>' + WEBSITE + '<br>WhatsApp par rabta karein</div></div>';
+  }
+  return { ON: ON, html: html, receipt: receipt };
 })();

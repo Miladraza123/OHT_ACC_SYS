@@ -339,6 +339,26 @@
     body.rcpt80 .receipt .rc-sign { margin-top:9mm; font-size:9pt; }
     body.rcpt80 .receipt .rc-sign .ln { height:7mm; margin-top:1mm; }
 
+    /* ---------- 80mm: Delivery Challan / Return Challan / Service Invoice ---------- */
+    body.rcpt80 .receipt .rc-firm { text-align:center; font-size:14pt; font-weight:700; letter-spacing:.3px; line-height:1.15; }
+    body.rcpt80 .receipt .rc-adr { text-align:center; font-size:7.5pt; margin-top:.8mm; }
+    body.rcpt80 .receipt .rc-box { margin:3mm 0 2.2mm; border:0.5mm solid #000; text-align:center; font-weight:700;
+      letter-spacing:1.8px; font-size:10.5pt; padding:1.2mm 0; text-transform:uppercase; }
+    body.rcpt80 .receipt .rc-mono { font-family:'IBM Plex Mono','Courier New',monospace; font-weight:700; }
+    body.rcpt80 .receipt .rc-cn2 { display:flex; font-size:7.5pt; letter-spacing:1px; font-weight:700; text-transform:uppercase;
+      border-bottom:0.3mm dashed #000; padding-bottom:.8mm; }
+    body.rcpt80 .receipt .rc-cn2 span:last-child { margin-left:auto; }
+    body.rcpt80 .receipt .rc-row .rc-sz small { display:block; font-weight:400; font-size:7.5pt; }
+    body.rcpt80 .receipt .rc-row .rc-wt::before, body.rcpt80 .receipt .rc-row .rc-pc::before { content:''; margin:0; }
+    body.rcpt80 .receipt .rc-row.rc-dot .rc-pc::before, body.rcpt80 .receipt .rc-row.rc-dot .rc-wt::before { content:'\00b7'; margin-right:.8mm; color:#555; font-weight:400; }
+    body.rcpt80 .receipt .rc-big { display:flex; gap:2mm; margin-top:1mm; padding:1.1mm 0; border-top:0.4mm solid #000; border-bottom:0.4mm solid #000; font-size:11pt; }
+    body.rcpt80 .receipt .rc-big .k { flex:none; font-weight:700; font-size:10pt; }
+    body.rcpt80 .receipt .rc-big .v { flex:1; text-align:right; font-family:'IBM Plex Mono','Courier New',monospace; font-weight:700; }
+    body.rcpt80 .receipt .rc-tot > .rc-big:first-child { border-top:none; margin-top:0; }
+    body.rcpt80 .receipt .rc-stamp { margin-top:2.5mm; text-align:center; font-weight:700; letter-spacing:2px; font-size:9pt; border:0.4mm solid #000; padding:.8mm 0; }
+    body.rcpt80 .receipt .rc-note { margin-top:2.5mm; font-size:7.8pt; border-top:0.3mm dashed #000; padding-top:1.4mm; white-space:pre-line; }
+    body.rcpt80 .receipt .rc-sign3 { display:flex; gap:3mm; margin-top:10mm; font-size:7.5pt; text-align:center; }
+    body.rcpt80 .receipt .rc-sign3 div { flex:1; border-top:0.3mm solid #000; padding-top:1mm; }
     /* ---------- 54mm — sab kam, magar parha ja sake itna hi ---------- */
     body.rcpt54 .receipt { width:51mm; padding:2.2mm 0 4mm; font-size:7.4pt; line-height:1.3; }
     body.rcpt54 .receipt .rc-ttl { font-size:9.5pt; letter-spacing:1px; margin-bottom:2mm; }
@@ -740,7 +760,7 @@
 <div class="ask" id="printPick">
   <div class="box" style="max-width:340px">
     <h4>Select Print Format</h4>
-    <p>Cutting Job kis shakl mein chhapna hai?</p>
+    <p id="ppText">Cutting Job kis shakl mein chhapna hai?</p>
     <div style="display:flex;flex-direction:column;gap:9px;margin-bottom:15px">
       <button class="btn pri" id="ppA4" style="width:100%;justify-content:center">A4 Print</button>
       <button class="btn" id="pp80" style="width:100%;justify-content:center">80mm Receipt</button>
@@ -5989,6 +6009,185 @@
     else { go(); }
   }
 
+
+  /* ---------- 80mm thermal parchi: Delivery Challan / Return Challan / Service Invoice ----------
+     A4 wale hisaab ka hi data (wohi chLines, retLines, invLines) — sirf shakl alag: kali lakeerein, mota text. */
+  function rcHead(co, title, pairs) {
+    var adr = co ? [co.address, co.city].filter(Boolean).join(', ') : '';
+    var adr2 = co ? [co.phone ? 'Ph: ' + co.phone : '', co.ntn ? 'NTN ' + co.ntn : ''].filter(Boolean).join(' · ') : '';
+    return '<div class="rc-firm">' + esc(co ? co.name : APP.brand) + '</div>' +
+      ((adr || adr2) ? '<div class="rc-adr">' + (adr ? esc(adr) : '') + (adr && adr2 ? '<br>' : '') + esc(adr2) + '</div>' : '') +
+      '<div class="rc-box">' + esc(title) + '</div>' +
+      '<div class="rc-hd">' + pairs.filter(function (x) { return x[1]; }).map(function (x) {
+        return '<div><span class="k">' + esc(x[0]) + '</span><span class="v' + (x[2] ? ' rc-mono' : '') + '">' + esc(x[1]) + '</span></div>';
+      }).join('') + '</div>';
+  }
+  function rcFoot(note, signs) {
+    return (note ? '<div class="rc-note">' + esc(note) + '</div>' : '') +
+      '<div class="rc-sign3">' + signs.map(function (x) { return '<div>' + esc(x) + '</div>'; }).join('') + '</div>' +
+      (adOn() && window.OHT_AD && window.OHT_AD.receipt ? window.OHT_AD.receipt() : '');
+  }
+  function rcCoil(label, right, serial, sub, rowsHtml) {
+    return '<div class="rc-coil"><div class="rc-cn2"><span>' + esc(label) + '</span><span>' + esc(right || '') + '</span></div>' +
+      '<div class="sr rc-mono" style="font-size:10pt;margin-top:1.2mm">' + esc(serial || '—') + '</div>' +
+      (sub ? '<div class="cs">' + esc(sub) + '</div>' : '') + rowsHtml + '</div>';
+  }
+  function rcMat(c) { return c ? [[c.material_type, c.grade].filter(Boolean).join(' / '), c.thickness_mm ? c.thickness_mm + 'mm' : ''].filter(Boolean).join(' · ') : ''; }
+
+  function printChallanReceipt() {
+    if (!doc) return;
+    var d = doc, p = byId(parties, d.party_id);
+    var good = chLines.filter(function (l) { return l.coil_id && num(l.delivered_weight) > 0; });
+    if (!good.length) { toast('Pehle maal add karein', true); return; }
+    var order = [];
+    good.forEach(function (l) { if (order.indexOf(l.coil_id) < 0) order.push(l.coil_id); });
+    var expT = 0, delT = 0, pcsT = 0;
+    var blocks = order.map(function (cid) {
+      var c = byId(coils, cid), mine = good.filter(function (l) { return l.coil_id === cid; });
+      var jn = {};
+      var rows = mine.map(function (l) {
+        var out = l.output_id ? (readyCache[l.output_id] || null) : null;
+        var j = byId(jobs, l.job_id); if (j) jn[j.jno + soSuffix(l.job_id, soOfOutput(l.output_id))] = 1;
+        expT += num(l.expected_weight); delT += num(l.delivered_weight);
+        if (out && num(out.pieces)) pcsT += num(out.pieces);
+        return '<div class="rc-row rc-dot"><span class="rc-sz">' + esc(out ? sizeTight(out) : (c && c.width_mm ? c.width_mm + 'mm' : '—')) + '</span>' +
+          (out && num(out.pieces) ? '<span class="rc-pc">' + kg(out.pieces) + ' pcs</span>' : '') +
+          '<span class="rc-wt">' + kg(l.delivered_weight) + ' kg</span></div>';
+      }).join('');
+      var sub = [Object.keys(jn).join(', '), c && c.party_coil_ref ? 'Ref ' + c.party_coil_ref : ''].filter(Boolean).join(' · ');
+      return rcCoil('Coil', rcMat(c), c ? c.coil_serial : '', sub, rows);
+    }).join('');
+    var variance = delT - expT;
+    var tot = '<div class="rc-tot">' +
+      (pcsT ? '<div><span class="k">Total pcs</span><span class="v">' + kg(pcsT) + '</span></div>' : '') +
+      '<div><span class="k">Expected</span><span class="v">' + kg(expT) + ' kg</span></div>' +
+      (Math.abs(variance) > 0.0001 ? '<div><span class="k">Variance</span><span class="v">' + (variance > 0 ? '+' : '') + kg(variance) + ' kg</span></div>' : '') +
+      '<div class="rc-big"><span class="k">DELIVERED</span><span class="v">' + kg(delT) + ' kg</span></div></div>';
+    $('receipt').innerHTML = rcHead(byId(companies, d.company_id) || defFirm(), 'Delivery Challan', [
+        ['DC No', d.dno, true], ['Date', fmtDate(d.ddate)], ['Party', p ? p.name : ''],
+        ['Vehicle', d.vehicle_no], ['Driver', d.driver_name], ['Slip', d.weighbridge_slip_no],
+        ['Warehouse', nameOf(warehouses, d.warehouse_id, '')]]) +
+      blocks + tot +
+      rcFoot('Yeh maal customer ki apni milkiyat hai. Processing ke liye hamare paas tha.' + (d.remarks ? '\n' + d.remarks : ''),
+             ['Prepared by', 'Driver', 'Received by']);
+    doPrintReceipt(fileSafe(d.dno) + '-Receipt80-' + fileSafe(p ? p.name : 'Party'), 80);
+  }
+
+  function printReturnReceipt() {
+    if (!doc) return;
+    var d = doc, p = byId(parties, d.party_id);
+    var good = retLines.filter(function (l) { return l.coil_id && num(l.return_weight) > 0; });
+    if (!good.length) { toast('Is return mein koi coil nahi', true); return; }
+    var need = good.map(function (l) { return l.coil_id; }).filter(function (id) { return !byId(coils, id); });
+    var load = need.length ? sb.from('coils').select('*').in('id', need) : Promise.resolve({ data:[] });
+    load.then(function (cr) {
+      var extra = cr.data || [], tot = 0;
+      var blocks = good.map(function (l) {
+        var c = byId(coils, l.coil_id) || byId(extra, l.coil_id) || {};
+        tot += num(l.return_weight);
+        var rows = '<div class="rc-row"><span class="rc-sz">Coil weight</span><span class="rc-wt">' + kg(c.received_weight) + ' kg</span></div>' +
+          '<div class="rc-row"><span class="rc-sz">Wapas ja raha hai</span><span class="rc-wt">' + kg(l.return_weight) + ' kg</span></div>' +
+          '<div class="rc-row"><span class="rc-sz">Abhi baqi bina kata</span><span class="rc-wt">' + kg(c.raw_balance) + ' kg</span></div>';
+        var size = [c.thickness_mm ? c.thickness_mm + ' mm' : '', c.width_mm ? c.width_mm + ' mm' : ''].filter(Boolean).join(' × ');
+        return rcCoil('Coil (bina kata)', [c.material_type, c.grade].filter(Boolean).join(' / '), c.coil_serial, [size, c.party_coil_ref ? 'Ref ' + c.party_coil_ref : ''].filter(Boolean).join(' · '), rows);
+      }).join('');
+      $('receipt').innerHTML = rcHead(defFirm(), 'Return Challan', [
+          ['MR No', d.rno, true], ['Date', fmtDate(d.rdate)], ['Party', p ? p.name : ''],
+          ['Vehicle', d.vehicle_no], ['Warehouse', nameOf(warehouses, d.warehouse_id, '')]]) +
+        blocks +
+        '<div class="rc-tot"><div class="rc-big"><span class="k">TOTAL WAPAS</span><span class="v">' + kg(tot) + ' kg</span></div></div>' +
+        rcFoot('Yeh bina kata hua raw maal party ko wapas diya ja raha hai.' + (d.remarks ? '\n' + d.remarks : ''),
+               ['Prepared by', 'Driver', 'Received by']);
+      doPrintReceipt(fileSafe(d.rno) + '-Receipt80-' + fileSafe(p ? p.name : 'Party'), 80);
+    });
+  }
+
+  function printInvoiceReceipt() {
+    if (!doc) return;
+    if (invReturns.some(function (x) { var r = byId(returns, x.return_id); return r && r._w == null; })) {
+      fillRetWeights(function () { printInvoiceReceipt(); }); return;
+    }
+    var d = doc, p = byId(parties, d.party_id);
+    var good = invLines.filter(function (l) { return num(l.qty) > 0; });
+    if (!good.length) { toast('Pehle charge add karein', true); return; }
+    var taxOn = $('sTaxOn') ? $('sTaxOn').classList.contains('on') : d.tax_on;
+    var METHOD = {}; CALC.forEach(function (c) { METHOD[c[0]] = c[1]; });
+    var sub = 0, tax = 0;
+    good.forEach(function (l) {
+      var a = Math.round(num(l.qty) * num(l.rate) * 100) / 100; sub += a;
+      if (taxOn) tax += Math.round(a * num(l.tax_pct)) / 100;
+    });
+    var disc = $('sDisc') ? nval('sDisc') : num(d.discount);
+    var grand = Math.round((sub - disc + tax) * 100) / 100;
+    var got = invReceived(d), due = Math.round((grand - got) * 100) / 100;
+    function chargeRow(l) {
+      var cat = byId(svcCats, l.service_category_id);
+      var a = Math.round(num(l.qty) * num(l.rate) * 100) / 100;
+      return '<div class="rc-row"><span class="rc-sz">' + esc(cat ? cat.name : (l.description || 'Service')) +
+        '<small>' + esc(METHOD[l.calc_method] || l.calc_method) + ' · ' + kg(l.qty) + ' × ' + money(l.rate) +
+        (taxOn && num(l.tax_pct) ? ' · ' + num(l.tax_pct) + '% tax' : '') + (l.description && cat ? ' · ' + esc(l.description) : '') + '</small></span>' +
+        '<span class="rc-wt">' + money(a) + '</span></div>';
+    }
+    function finish(blocks) {
+      var tot = '<div class="rc-tot">' +
+        ((disc || taxOn) ? '<div><span class="k">Charges total</span><span class="v">' + money(sub) + '</span></div>' : '') +
+        (disc ? '<div><span class="k">Discount</span><span class="v">− ' + money(disc) + '</span></div>' : '') +
+        (taxOn ? '<div><span class="k">Sales tax</span><span class="v">+ ' + money(tax) + '</span></div>' : '') +
+        '<div class="rc-big"><span class="k">TOTAL</span><span class="v">' + money(grand) + '</span></div>' +
+        (got ? '<div><span class="k">Received</span><span class="v">− ' + money(got) + '</span></div>' : '') +
+        '<div><span class="k"><b>Balance</b></span><span class="v"><b>' + money(Math.max(due, 0)) + '</b></span></div></div>' +
+        '<div class="rc-stamp">' + (due <= 0 ? 'PAID' : got > 0 ? 'PARTIAL' : 'UNPAID') + '</div>';
+      var co = byId(companies, d.company_id) || defFirm();
+      $('receipt').innerHTML = rcHead(co, 'Service Invoice', [
+          ['Invoice', d.sino, true], ['Date', fmtDate(d.sidate)], ['Billed to', p ? p.name : ''],
+          ['Material Return', retPrintTxt()], [taxOn && p && p.ntn ? 'NTN' : '', taxOn && p && p.ntn ? p.ntn : '']]) +
+        blocks + tot + rcFoot(d.narration || '', ['Prepared by', 'Received by']);
+      doPrintReceipt(fileSafe(d.sino) + '-Receipt80-' + fileSafe(p ? p.name : 'Party'), 80);
+    }
+    if (!invJobs.length) { finish('<div class="rc-coil"><div class="rc-cn2"><span>Charges</span><span></span></div>' + good.map(chargeRow).join('') + '</div>'); return; }
+    // job juda ho: har job ka coil, challan, aur usi ke neeche us ke charges (A4 wali tarteeb)
+    var jobIds = [], subIds = {}, whole = {};
+    invJobs.forEach(function (x) {
+      if (jobIds.indexOf(x.job_id) < 0) jobIds.push(x.job_id);
+      if (x.sub_order_id) subIds[x.sub_order_id] = 1; else whole[x.job_id] = 1;
+    });
+    Promise.all([
+      sb.from('cutting_job_outputs').select('id,job_id,coil_id' + (hasSubOrders ? ',sub_order_id' : '')).in('job_id', jobIds),
+      sb.from('delivery_challan_lines').select('job_id,output_id,delivery_challans(dno,status,deleted_at)').in('job_id', jobIds)
+    ]).then(function (r) {
+      var outs = (r[0].data || []).filter(function (o) { return whole[o.job_id] || (o.sub_order_id && subIds[o.sub_order_id]); });
+      var outIds = {}; outs.forEach(function (o) { outIds[o.id] = 1; });
+      var coilIds = []; outs.forEach(function (o) { if (o.coil_id && coilIds.indexOf(o.coil_id) < 0) coilIds.push(o.coil_id); });
+      var missing = coilIds.filter(function (id) { return !byId(coils, id); });
+      var cq = missing.length ? sb.from('coils').select('id,coil_serial,material_type,grade,thickness_mm').in('id', missing) : Promise.resolve({ data:[] });
+      return cq.then(function (cr) {
+        var cmap = {}; coils.forEach(function (c) { cmap[c.id] = c; }); (cr.data || []).forEach(function (c) { cmap[c.id] = c; });
+        var used = {}, html = '';
+        jobIds.forEach(function (jid) {
+          var j = byId(jobs, jid);
+          var cl = []; outs.forEach(function (o) { if (o.job_id === jid && o.coil_id && cl.indexOf(o.coil_id) < 0) cl.push(o.coil_id); });
+          var dcs = []; (r[1].data || []).forEach(function (l) {
+            var dn = l.delivered_challans || l.delivery_challans;
+            if (l.job_id !== jid || !outIds[l.output_id] || !dn || dn.status === 'cancelled' || dn.deleted_at) return;
+            if (dcs.indexOf(dn.dno) < 0) dcs.push(dn.dno);
+          });
+          var keys = invJobs.filter(function (x) { return x.job_id === jid; }).map(invKey);
+          var mine = good.filter(function (l) { return l.job_key && keys.indexOf(l.job_key) >= 0; });
+          mine.forEach(function (l) { used[l._k] = 1; });
+          var sub = [j ? j.jno : '', dcs.length ? 'Challan ' + dcs.join(', ') : ''].filter(Boolean).join(' · ');
+          if (!cl.length) cl = [null];
+          cl.forEach(function (cid, i) {
+            var c = cid ? cmap[cid] : null;
+            html += rcCoil('Coil', rcMat(c), c ? c.coil_serial : '', sub, i === 0 ? mine.map(chargeRow).join('') : '');
+          });
+        });
+        var rest = good.filter(function (l) { return !used[l._k]; });
+        if (rest.length) html += '<div class="rc-coil"><div class="rc-cn2"><span>Baaqi charges</span><span></span></div>' + rest.map(chargeRow).join('') + '</div>';
+        finish(html);
+      });
+    }).catch(function (e) { sayErr(e, 'print'); });
+  }
+
   /* ---------- Delivery Challan ---------- */
   function printChallan() {
     if (!doc) return;
@@ -6504,19 +6703,33 @@
   /* Print ka button — Cutting Job par pehle poochta hai ke kaunsi shakl:
      A4, ya asal thermal kaghaz — 80mm ya 54mm. Baqi documents pehle ki
      tarah seedha chhapte hain. */
+  var ppKind = 'job';
+  var PP_TEXT = { job:'Cutting Job', challan:'Delivery Challan', invoice:'Service Invoice', 'return':'Return Challan' };
+  function openPrintPick(kind) {
+    ppKind = kind;
+    $('ppText').textContent = PP_TEXT[kind] + ' kis shakl mein chhapna hai?';
+    $('pp54').style.display = kind === 'job' ? '' : 'none';     // 54mm sirf Cutting Job ke liye
+    $('printPick').classList.add('on');
+  }
   function closePrintPick() { $('printPick').classList.remove('on'); }
   $('ppClose').addEventListener('click', closePrintPick);
-  $('ppA4').addEventListener('click', function () { closePrintPick(); printJob(); });
-  $('pp80').addEventListener('click', function () { closePrintPick(); printJobReceipt(80); });
+  $('ppA4').addEventListener('click', function () {
+    closePrintPick();
+    if (ppKind === 'challan') printChallan(); else if (ppKind === 'invoice') printInvoice();
+    else if (ppKind === 'return') printReturn(); else printJob();
+  });
+  $('pp80').addEventListener('click', function () {
+    closePrintPick();
+    if (ppKind === 'challan') printChallanReceipt(); else if (ppKind === 'invoice') printInvoiceReceipt();
+    else if (ppKind === 'return') printReturnReceipt(); else printJobReceipt(80);
+  });
   $('pp54').addEventListener('click', function () { closePrintPick(); printJobReceipt(54); });
 
   $('edPrint').addEventListener('click', function () {
-    if (edKind === 'challan') printChallan();
-    else if (edKind === 'invoice') printInvoice();
+    if (edKind === 'challan' || edKind === 'invoice' || edKind === 'return') openPrintPick(edKind);
     else if (edKind === 'inward') printInward();
     else if (edKind === 'transfer') printTransfer();
-    else if (edKind === 'return') printReturn();
-    else if (edKind === 'job') $('printPick').classList.add('on');
+    else if (edKind === 'job') openPrintPick('job');
   });
 
   (function boot() {
