@@ -659,6 +659,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2.5L18 8"/></svg>
         Reports
       </button>
+      <button class="sb-item" id="psBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a1 1 0 011-1h16a1 1 0 011 1v6a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg>Print Queue</button>
       <button class="sb-item" data-t="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
         Settings
@@ -786,6 +787,7 @@
 
 <script src="app-config.js"></script>
 <script src="powered-by.js"></script>
+<script src="print-station.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -982,6 +984,7 @@
   }
 
   var toastTimer = null;
+  if (window.PS) PS.attach({ getSb:function () { return sb; }, toast:function (m, b) { toast(m, b); } });
   function toast(msg, bad) {
     var t = $('toast');
     t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('on');
@@ -6004,7 +6007,11 @@
       restorePrintTitle(oldTitle, oldTop);
       window.removeEventListener('afterprint', restore);
     });
-    printWhenReady(container);
+    /* Print Station (db/45): station chuna ho to kaagaz queue mein jata hai, warna purana browser print */
+    if (window.PS) PS.print({ container:container, title:filename, format:'a4', kind:'doc',
+                              fallback:function () { printWhenReady(container); },
+                              after:function () { restorePrintTitle(oldTitle, oldTop); } });
+    else printWhenReady(container);
   }
 
   /* Receipt ka apna print — body par "rcpt" aur "rcpt80"/"rcpt54" lagti
@@ -6031,13 +6038,18 @@
 
     function go() {
       setPageRule('receipt', w, measureReceiptHeightMm());
-      window.addEventListener('afterprint', function restore() {
+      function cleanup() {
         document.body.classList.remove('rcpt', 'rcpt80', 'rcpt54');
         setPageRule('A4');
         restorePrintTitle(oldTitle, oldTop);
+      }
+      window.addEventListener('afterprint', function restore() {
+        cleanup();
         window.removeEventListener('afterprint', restore);
       });
-      window.print();
+      if (window.PS) PS.print({ container:$('receipt'), title:filename, format:'80mm', kind:'receipt',
+                                fallback:function () { window.print(); }, after:cleanup });
+      else window.print();
     }
     // Font poora load ho chuka ho tabhi naapo — warna bulandi ghalat aa sakti hai
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(go).catch(go); }
@@ -6760,6 +6772,7 @@
   });
   $('pp54').addEventListener('click', function () { closePrintPick(); printJobReceipt(54); });
 
+  $('psBtn').addEventListener('click', function () { if (window.PS) PS.openQueue(); });
   $('edPrint').addEventListener('click', function () {
     if (edKind === 'challan' || edKind === 'invoice' || edKind === 'return') openPrintPick(edKind);
     else if (edKind === 'inward') printInward();

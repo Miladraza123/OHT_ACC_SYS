@@ -1,0 +1,11 @@
+{
+  "supabaseUrl": "https://XXXX.supabase.co",
+  "anonKey": "eyJ...",
+  "stationId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+  "stationSecret": "....",
+  "a4Printer": "HP LaserJet 1020",
+  "thermalPrinter": "POS-80",
+  "pollSeconds": 3,
+  "chromePath": "",
+  "outputDir": ""
+}

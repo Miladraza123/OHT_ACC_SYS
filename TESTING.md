@@ -132,6 +132,9 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.64 | Coil par delivery ke liye **tayyar maal hadd ke andar** (jaise 20 KG) → **Coil band karein** | Dialog + reason aata hai, ismein likha hota hai ke tayyar maal variance maana jayega; Yes par coil band, Ready for Delivery se wo coil hat jati hai, remarks mein variance likha |
 | 3.65 | Tayyar maal **hadd se zyada** (jaise 34.54 > 25) | Coil screen par hint "pehle Delivery Challan banayein"; button dabane par dialog nahi, saaf paigham; coil active rehti hai |
 | 3.66 | Hadd 0 karein | Pehle jaisa: 1 KG bhi tayyar ho to coil band nahi hoti |
+| 3.67 | **Print Station** (db/45 + `print-agent/README.md`): station laptop par agent chalayein; kisi dusre computer / mobile se koi bhi document → **Print** | Dialog: "Is device ke printer par" ya "Station …" (hara nishan = online). Station chunne par kaagaz station ke printer par chhapta hai; A4 aur 80mm dono; Delivery Challan, Return Challan, Invoice, Cutting Job, bill, party ledger, Daily Ledger |
+| 3.68 | Station laptop band karke print bhejein, phir on karein | Kaam queue mein rukta hai (Masters / Cutting → Print Queue), on hote hi chhap jata hai; hadd se purana ho to EXPIRE (hadd Print Queue → Stations mein), "Dobara" se phir bhej sakte hain |
+| 3.69 | Print Queue mein fail kaam | Wajah likhi hoti hai (jaise "printer set nahi"); Dobara / Cancel chalte hain |
 
 ---
 
@@ -242,3 +245,4 @@ wo kaam kar lega jo usay nahi karna chahiye.
 | Company Setup mein "Powered by" ka switch nahi dikhta (patti phir bhi chhapti hai) | `db/42_print_powered_by.sql` reh gaya hai (optional) |
 | Material Return par Billing card / Invoice mein "+ Material Return" nahi aata | `db/43_material_return_billing.sql` reh gaya hai |
 | Coil band karte waqt chhota tayyar maal par bhi "pehle challan" aata hai / Settings mein hadd ka khana nahi | `db/44_coil_close_pending_tolerance.sql` reh gaya hai |
+| Print dialog mein station nahi aate / Print Queue "SQL 45 chalani hai" | `db/45_print_station.sql` reh gaya hai |

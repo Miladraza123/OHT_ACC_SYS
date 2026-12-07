@@ -615,6 +615,7 @@
     <div class="sb-sec" style="padding-top:0">
       <button class="sb-item" id="bkBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 01-1-7.9A5 5 0 0116 8a4.5 4.5 0 011 8.9"/><path d="M12 12v7M9.5 16.5L12 19l2.5-2.5"/></svg>Backup</button>
       <button class="sb-item" id="recycleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0l1 12a1 1 0 001 1h6a1 1 0 001-1l1-12"/></svg>Recycle Bin</button>
+      <button class="sb-item" id="psBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-6a1 1 0 011-1h16a1 1 0 011 1v6a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg>Print Queue</button>
       <button class="sb-item" id="tbBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M5 8l3-2 3 2-3 5a3 3 0 01-6 0zM16 8l3-2 3 2-3 5a3 3 0 01-6 0zM12 21h-4M12 21h4M12 6v15"/></svg>Trial Balance</button>
       <button class="sb-item" id="lockBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Period Lock</button>
       <button class="sb-item" id="restoreBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Restore from backup</button>
@@ -1126,6 +1127,7 @@
 
 
 <script src="app-config.js"></script>
+<script src="print-station.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -1340,6 +1342,13 @@
     document.title = mine;
     try { if (window.top && window.top !== window) window.top.document.title = topOld; } catch (e) {}
   }
+  /* Print Station (db/45): station chuna ho to kaagaz queue mein jata hai, warna purana browser print */
+  function psPrint(container, oldTitle, oldTop) {
+    if (window.PS) PS.print({ container:container, title:document.title, format:'a4', kind:'doc',
+                              fallback:function () { printWhenReady(container); },
+                              after:function () { restorePrintTitle(oldTitle, oldTop); } });
+    else printWhenReady(container);
+  }
   function printWhenReady(container) {
     var img = container.querySelector('img');
     if (!img || img.complete) { window.print(); return; }
@@ -1369,6 +1378,7 @@
     });
   }
   var toastT = null;
+  if (window.PS) PS.attach({ getSb:function () { return sb; }, toast:function (m, b) { toast(m, b); } });
   function toast(msg, bad) {
     var t = $('toast');
     t.textContent = msg;
@@ -2514,7 +2524,7 @@
       restorePrintTitle(oldTitle2, oldTopTitle2);
       window.removeEventListener('afterprint', restore);
     });
-    printWhenReady($('psheet'));
+    psPrint($('psheet'), oldTitle2, oldTopTitle2);
   }
 
   /* + = humara lena (they owe us)   − = humara dena (we owe them) */
@@ -2989,7 +2999,7 @@
       restorePrintTitle(oldTitle, oldTopTitle);
       window.removeEventListener('afterprint', restore);
     });
-    printWhenReady($('psheet'));
+    psPrint($('psheet'), oldTitle, oldTopTitle);
     }
   }
   $('accPrint').addEventListener('click', printAccount);
@@ -3918,6 +3928,7 @@
   });
   $('tbClose').addEventListener('click', function () { $('tbModal').classList.remove('on'); });
   $('tbBtn').addEventListener('click', openTrialBalance);
+  $('psBtn').addEventListener('click', function () { if (window.PS) PS.openQueue(); });
 
   /* ---------- Period Lock — period_lock table set/dekhna ---------- */
   function openLockModal() {
