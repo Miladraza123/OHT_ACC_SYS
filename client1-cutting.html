@@ -1233,7 +1233,7 @@
     set('nInvoices', invoices.filter(activeDoc).length);
     set('nConv',     convs.filter(activeDoc).length);
     set('nOwn',      ownCoils.filter(function (c) { return c.status === 'active'; }).length);
-    set('nReady',    coils.filter(function (c) { return num(c.pending_delivery) > 0; }).length);
+    set('nReady',    coils.filter(function (c) { return pendOf(c) > 0; }).length);
   }
   function activeDoc(d) { return d.status !== 'cancelled'; }
 
@@ -1328,7 +1328,7 @@
     var lowBal = activeCoils.filter(function (c) {
       return num(c.physical_balance) > 0 && num(c.physical_balance) <= thr;
     });
-    var pendingDel = sum(coils, function (c) { return c.pending_delivery; });
+    var pendingDel = sum(coils, function (c) { return pendOf(c); });
     var phyBal     = sum(activeCoils, function (c) { return c.physical_balance; });
     var draftJobs  = jobs.filter(function (j) { return j.status === 'draft'; });
 
@@ -1414,7 +1414,7 @@
     var rec = num(c.received_weight) || 1;
     var parts = [
       ['raw',  num(c.raw_balance)],
-      ['fin',  num(c.pending_delivery)],
+      ['fin',  pendOf(c)],
       ['out',  num(c.delivered_weight)],
       ['back', num(c.returned_weight) - num(c.transferred_out_weight)],   // sirf asal wapsi
       ['xfer', num(c.transferred_out_weight)]                              // doosri party ko transfer
@@ -1435,7 +1435,7 @@
     return coils.filter(function (c) {
       if (coilFilter === 'active' && c.status !== 'active') return false;
       if (coilFilter === 'low' && !(c.status === 'active' && num(c.physical_balance) > 0 && num(c.physical_balance) <= thr)) return false;
-      if (coilFilter === 'pending' && !(num(c.pending_delivery) > 0)) return false;
+      if (coilFilter === 'pending' && !(pendOf(c) > 0)) return false;
       if (coilFilter === 'closed' && c.status !== 'closed') return false;
       return hitsQuery(c.coil_serial + ' ' + (c.party_coil_ref || '') + ' ' +
                        nameOf(parties, c.party_id) + ' ' + (c.material_type || '') + ' ' + (c.grade || ''));
@@ -1460,7 +1460,7 @@
     }
     var body = rows.length ? '<div class="rows">' + rows.map(function (c) {
       var rec = num(c.received_weight) || 1;
-      var raw = num(c.raw_balance), fin = num(c.pending_delivery), out = num(c.delivered_weight);
+      var raw = num(c.raw_balance), fin = pendOf(c), out = num(c.delivered_weight);
       var phy = num(c.physical_balance);
       // "Low" ka faisla us maal par hota hai jo ASAL MEIN hamare paas hai
       var low = c.status === 'active' && phy > 0 && phy <= thr;
@@ -1525,7 +1525,7 @@
       g.tot = { rec:0, raw:0, fin:0, phy:0 };
       g.rows.forEach(function (c) {
         g.tot.rec += num(c.received_weight); g.tot.raw += num(c.raw_balance);
-        g.tot.fin += num(c.pending_delivery); g.tot.phy += num(c.physical_balance);
+        g.tot.fin += pendOf(c); g.tot.phy += num(c.physical_balance);
       });
       ['rec','raw','fin','phy'].forEach(function (k) { grand[k] += g.tot[k]; });
     });
@@ -1539,7 +1539,7 @@
     return { serial:c.coil_serial || '', mat:[c.material_type, c.grade].filter(Boolean).join(' '),
              thk:c.thickness_mm == null || c.thickness_mm === '' ? '' : num(c.thickness_mm).toFixed(1),
              wid:c.width_mm == null || c.width_mm === '' ? '' : num(c.width_mm).toFixed(1),
-             rec:kg(c.received_weight), raw:kg(c.raw_balance), fin:kg(c.pending_delivery), phy:kg(c.physical_balance) };
+             rec:kg(c.received_weight), raw:kg(c.raw_balance), fin:kg(pendOf(c)), phy:kg(c.physical_balance) };
   }
   function coilStockFile(d, ext) {
     return 'Party-Coil-Stock-' + fileSafe(COIL_FILTER_TXT[coilFilter] ? coilFilter : 'all') + '-' + fileDate(d.day) + ext;
@@ -1758,7 +1758,7 @@
 
   /* ---------- Ready for Delivery ---------- */
   function drawReady(el) {
-    var rows = coils.filter(function (c) { return num(c.pending_delivery) > 0; })
+    var rows = coils.filter(function (c) { return pendOf(c) > 0; })
       .filter(function (c) { return hitsQuery(c.coil_serial + ' ' + nameOf(parties, c.party_id)); });
     if (!rows.length) {
       el.innerHTML = emptyBox('Kuch tayyar nahi', 'Job mukammal hone par kata hua maal yahan delivery ke liye aata hai.');
@@ -1769,7 +1769,7 @@
 
     el.innerHTML = Object.keys(byParty).map(function (pid) {
       var list = byParty[pid];
-      var tot = list.reduce(function (t, c) { return t + num(c.pending_delivery); }, 0);
+      var tot = list.reduce(function (t, c) { return t + pendOf(c); }, 0);
       return '<div class="datehead">' + esc(nameOf(parties, pid)) + ' \u2014 ' + kg(tot) + ' KG</div>' +
         '<div class="rows">' + list.map(function (c) {
           return '<div class="brow" data-open="' + esc(c.id) + '" tabindex="0">' +
@@ -1777,7 +1777,7 @@
             '<div class="mid"><div class="nm">' +
             [c.material_type, mm(c.thickness_mm)].filter(Boolean).map(esc).join(' \u00b7 ') + '</div>' +
             '<div class="sub">' + esc(nameOf(warehouses, c.warehouse_id)) + '</div></div>' +
-            '<div class="amt"><span class="kg">' + kg(c.pending_delivery) + '</span><span class="tag">READY</span></div></div>';
+            '<div class="amt"><span class="kg">' + kg(pendOf(c)) + '</span><span class="tag">READY</span></div></div>';
         }).join('') + '</div>';
     }).join('');
     wireOpen(el, openCoil);
@@ -3131,6 +3131,14 @@
     return v == null || v === '' ? def : num(v);
   }
   function varianceLimitPct() { return setNum('delivery_variance_pct', 1); }
+  /* Coil band karte waqt "tayyar maal" ki chhoot (db/44). Column na ho (SQL nahi chali) to 0 —
+     yaani purani sakht rok, jaisa server (close_coil) karta hai. */
+  function closePendKg() {
+    return settings && Object.prototype.hasOwnProperty.call(settings, 'coil_close_pending_kg')
+      ? Math.max(setNum('coil_close_pending_kg', 0), 0) : 0;
+  }
+  /* Band coil ka bacha hua tayyar maal variance maana gaya — Ready / tayyar mein nahi ginta */
+  function pendOf(c) { return c && c.status === 'closed' ? 0 : num(c && c.pending_delivery); }
   /* Coil ke balance par kitna manfi chal sakta hai. Chhota farq tolai ka
      hai; be-tuka number typo hai. Hadd = received ka <faisad>%, ya kam se
      kam <min KG> \u2014 jo bara ho. Dono Settings se badalte hain. */
@@ -3201,6 +3209,8 @@
       .then(function (r) {
         if (r.error) { sayErr(r.error, 'Load'); return; }
         var rows = (r.data || []).filter(function (x) {
+          var cc = byId(coils, x.coil_id);
+          if (cc && cc.status === 'closed') return false;      // band coil ka bacha hua tayyar maal variance hai
           return !chLines.some(function (l) { return l.output_id === x.output_id; });
         });
         /* MASLA: draft job ka maal bhi picker mein aata tha (save par server
@@ -3279,7 +3289,7 @@
       var low = (r.data || []).filter(function (c) {
         // "Tayyar" mein chhota farq (tolai ka) rehne dena theek hai —
         // rok sirf tab jab waqai kata hua maal para ho
-        return c.status === 'active' && num(c.pending_delivery) <= varianceMinKg() &&
+        return c.status === 'active' && num(c.pending_delivery) <= closePendKg() &&
                num(c.physical_balance) > 0 && num(c.physical_balance) <= thr;
       });
       if (low.length) { closeQueue = low; }
@@ -4377,7 +4387,13 @@
       (can('cutting_coil_close')
         ? '<div class="card"><div class="ttl">Coil</div>' +
           (c.status === 'active'
-            ? '<button class="btn" id="coilClose" style="width:100%">Coil band karein</button>'
+            ? (num(c.pending_delivery) > closePendKg()
+                ? '<div class="hint" style="margin-bottom:8px">Is coil par <b class="kg">' + kg(c.pending_delivery) + ' KG</b> tayyar maal delivery ke liye para hai' +
+                  (closePendKg() > 0 ? ' (hadd ' + kg(closePendKg()) + ' KG)' : '') + ' \u2014 coil band karne se pehle Delivery Challan banayein.</div>'
+                : (num(c.pending_delivery) > 0
+                    ? '<div class="hint" style="margin-bottom:8px">Tayyar maal ' + kg(c.pending_delivery) + ' KG hadd ke andar hai \u2014 band karne par variance maana jayega.</div>'
+                    : '')) +
+              '<button class="btn" id="coilClose" style="width:100%">Coil band karein</button>'
             : c.status === 'closed'
             ? '<button class="btn" id="coilReopen" style="width:100%">Coil dobara kholein</button>'
             : '<div class="hint">Yeh coil cancelled hai.</div>') + '</div>'
@@ -4406,11 +4422,20 @@
 
   var closingCoil = null;
   function askCloseCoil(c) {
+    var pend = num(c.pending_delivery), tol = closePendKg();
+    if (pend > tol) {          // asal tayyar maal para hai — pehle challan (server bhi yehi rokta hai)
+      toast('Coil ' + c.coil_serial + ' par ' + kg(pend) + ' KG tayyar maal delivery ke liye para hai' +
+            (tol > 0 ? ' (' + kg(tol) + ' KG se zyada)' : '') + ' \u2014 pehle Delivery Challan banayein', true);
+      runCloseQueue();
+      return;
+    }
     closingCoil = c;
     var raw = num(c.physical_balance);
     var thr = num(settings && settings.coil_finish_threshold_kg) || 200;
     $('ccBody').textContent = 'Is coil ka hisaab ke mutabiq ' + kg(raw) + ' KG maal abhi hamare paas hai' +
       (raw > thr ? ' \u2014 yeh threshold (' + kg(thr) + ' KG) se zyada hai.' : '.') +
+      (pend > 0 ? ' Is coil par ' + kg(pend) + ' KG tayyar maal delivery ke liye baqi dikh raha hai (hadd ' + kg(tol) +
+                  ' KG ke andar) \u2014 yeh delivery ke farq (variance) maana jayega aur challan par nahi jayega.' : '') +
       ' Kya coil asal mein khatam ho chuki hai? Bacha hua weight closing adjustment ke tor par likha jayega.';
     $('ccReason').value = raw <= thr ? 'weight' : 'other';
     $('ccRemarks').value = '';
@@ -4883,7 +4908,7 @@
       '<div class="r"><span>Received</span><span class="v kg">' + kg(s('received_weight')) + '</span></div>' +
       '<div class="r"><span>Abhi kata nahi</span><span class="v kg">' + kg(s('raw_balance')) + '</span></div>' +
       '<div class="r"><span>Process hua</span><span class="v kg">' + kg(s('consumed_weight')) + '</span></div>' +
-      '<div class="r"><span>Delivery ke liye tayyar</span><span class="v kg">' + kg(s('pending_delivery')) + '</span></div>' +
+      '<div class="r"><span>Delivery ke liye tayyar</span><span class="v kg">' + kg(mine.reduce(function (t, c) { return t + pendOf(c); }, 0)) + '</span></div>' +
       '<div class="r"><span>Delivery ho gayi</span><span class="v kg">' + kg(s('delivered_weight')) + '</span></div>' +
       '<div class="r"><span>Raw wapas</span><span class="v kg">' + kg(s('returned_weight') - s('transferred_out_weight')) + '</span></div>' +
       (s('transferred_out_weight') > 0 ? '<div class="r"><span>Transfer out (doosri party ko)</span><span class="v kg">' + kg(s('transferred_out_weight')) + '</span></div>' : '') +
@@ -5103,7 +5128,7 @@
       if (k === 'coil_stock' && flt.status) rows = rows.filter(function (c) { return c.status === flt.status; });
       if (k === 'coil_aging')  rows = rows.filter(function (c) { return c.status === 'active'; });
       if (k === 'raw_balance') rows = rows.filter(function (c) { return num(c.raw_balance) > 0; });
-      if (k === 'pending_del') rows = rows.filter(function (c) { return num(c.pending_delivery) > 0; });
+      if (k === 'pending_del') rows = rows.filter(function (c) { return pendOf(c) > 0; });
       if (k === 'partial_coils') rows = rows.filter(function (c) {
         return c.status === 'active' && num(c.consumed_weight) > 0 && num(c.raw_balance) > 0;
       });
@@ -5112,12 +5137,12 @@
       });
       var T = { rec:0, raw:0, rd:0 };
       var out = rows.map(function (c) {
-        T.rec += num(c.received_weight); T.raw += num(c.raw_balance); T.rd += num(c.pending_delivery);
+        T.rec += num(c.received_weight); T.raw += num(c.raw_balance); T.rd += pendOf(c);
         return { s:'<span class="doc">' + esc(c.coil_serial) + '</span>',
                  p:esc(nameOf(parties, c.party_id)),
                  w:esc(nameOf(warehouses, c.warehouse_id)),
                  m:esc([c.material_type, c.grade, mm(c.thickness_mm)].filter(Boolean).join(' \u00b7 ')),
-                 rec:kg(c.received_weight), raw:kg(c.raw_balance), rd:kg(c.pending_delivery),
+                 rec:kg(c.received_weight), raw:kg(c.raw_balance), rd:kg(pendOf(c)),
                  age:daysAgo(c.received_date),
                  st:'<span class="pill ' + esc(c.status) + '">' + esc(c.status) + '</span>' };
       });
@@ -5133,7 +5158,7 @@
         var w = c.warehouse_id;
         byW[w] = byW[w] || { n:0, rec:0, raw:0, rd:0 };
         byW[w].n++; byW[w].rec += num(c.received_weight);
-        byW[w].raw += num(c.raw_balance); byW[w].rd += num(c.pending_delivery);
+        byW[w].raw += num(c.raw_balance); byW[w].rd += pendOf(c);
       });
       var T2 = { n:0, rec:0, raw:0, rd:0 };
       var out2 = Object.keys(byW).map(function (w) {
@@ -5431,6 +5456,8 @@
       sb.from('ready_for_delivery_v').select('*').gt('pending_weight', 0).then(function (r) {
         if (r.error) return fail();
         var rows11 = (r.data || []).filter(function (x) {
+          var cc = byId(coils, x.coil_id);
+          if (cc && cc.status === 'closed') return false;
           return pOK(x.party_id) && wOK(x.warehouse_id);
         });
         var T11 = { pcs:0, w:0 };
@@ -5603,6 +5630,13 @@
           '<input id="stThr" type="number" step="1" value="' + esc(s.coil_finish_threshold_kg == null ? 200 : s.coil_finish_threshold_kg) + '">' +
           '<div class="hint">Party ka maal is se kam reh jaye to system poochta hai ke coil khatam ho gayi. ' +
           'Khud kabhi band nahi karta \u2014 tasdeeq hamesha user karta hai.</div></div>' +
+        (Object.prototype.hasOwnProperty.call(s, 'coil_close_pending_kg')
+          ? '<div class="f num" style="margin-top:8px"><label>Tayyar maal ki chhoot (KG) \u2014 coil band karte waqt</label>' +
+            '<input id="stClosePend" type="number" step="0.1" min="0" value="' + esc(s.coil_close_pending_kg == null ? 25 : s.coil_close_pending_kg) + '">' +
+            '<div class="hint">Delivery ke waqt wazan mein farq aa jata hai. Coil par "delivery ke liye tayyar" maal is hadd ya us se kam ' +
+            'ho to coil band ho sakti hai (wo chhota wazan variance maana jata hai). Is se zyada ho to pehle challan banana parta hai. ' +
+            '0 = jab tak 1 KG bhi tayyar ho, band nahi hoti.</div></div>'
+          : '') +
       '</div>' +
       '<div class="card"><div class="ttl">Delivery ka weight</div>' +
         '<div class="f2">' +
@@ -5709,6 +5743,7 @@
         conversion_prefix:val('stCV') || 'CV'
       };
       if ($('stCT')) upd.transfer_prefix = val('stCT') || 'CT';   // column db/37 ke baad hi hota hai
+      if ($('stClosePend')) upd.coil_close_pending_kg = Math.max(nval('stClosePend'), 0);   // column db/44 ke baad hi hota hai
       sb.from('cutting_settings').update(upd).eq('id', 1).then(function (r) {
         if (r.error) { sayErr(r.error, 'Save'); return; }
         toast('Settings save ho gayin'); loadAll();

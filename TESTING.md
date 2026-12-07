@@ -128,6 +128,10 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.60 | Masters → **Trial Balance** | Upar 3 button: Customer / Supplier (pehle se khula), Baqi accounts, Sab. Har button mein category ke heading (Customer, Supplier, Bank, Expense head, Home account...) aur apna alag Total to collect / Total to pay; Sab = dono ka jod |
 | 3.61 | Delivery Challan / Material Return / Service Invoice → **Print** | Pehle poochta hai: **A4 Print** ya **80mm Receipt** (54mm in teeno mein nahi; Cutting Job mein pehle jaisa A4/80mm/54mm) |
 | 3.62 | 80mm receipt (thermal printer par) | Upar firm ka naam, boxed title, tafseel; neeche dastakhat aur QR + "Powered by OHT Solutions". Parchi ki lambai maal ke hisaab se, ek hi parchi. Thermal printer par Margins None / paper 80mm rakhein; QR phone se scan karein |
+| 3.63 | Cutting → Settings → Coil closing → **Tayyar maal ki chhoot (KG)** (db/44 ke baad dikhta hai, default 25) | Khana nazar aata hai; badal kar Save karein to DB mein save |
+| 3.64 | Coil par delivery ke liye **tayyar maal hadd ke andar** (jaise 20 KG) → **Coil band karein** | Dialog + reason aata hai, ismein likha hota hai ke tayyar maal variance maana jayega; Yes par coil band, Ready for Delivery se wo coil hat jati hai, remarks mein variance likha |
+| 3.65 | Tayyar maal **hadd se zyada** (jaise 34.54 > 25) | Coil screen par hint "pehle Delivery Challan banayein"; button dabane par dialog nahi, saaf paigham; coil active rehti hai |
+| 3.66 | Hadd 0 karein | Pehle jaisa: 1 KG bhi tayyar ho to coil band nahi hoti |
 
 ---
 
@@ -237,3 +241,4 @@ wo kaam kar lega jo usay nahi karna chahiye.
 | Daily Ledger mein Invoice button par "SQL 41 chalani hai" / bill par PARTIAL nahi aata | `db/41_doc_payment_links.sql` reh gaya hai |
 | Company Setup mein "Powered by" ka switch nahi dikhta (patti phir bhi chhapti hai) | `db/42_print_powered_by.sql` reh gaya hai (optional) |
 | Material Return par Billing card / Invoice mein "+ Material Return" nahi aata | `db/43_material_return_billing.sql` reh gaya hai |
+| Coil band karte waqt chhota tayyar maal par bhi "pehle challan" aata hai / Settings mein hadd ka khana nahi | `db/44_coil_close_pending_tolerance.sql` reh gaya hai |
