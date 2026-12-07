@@ -445,6 +445,7 @@
 </div>
 
 <script src="app-config.js"></script>
+<script src="print-station.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -578,6 +579,13 @@
     document.title = mine;
     try { if (window.top && window.top !== window) window.top.document.title = topOld; } catch (e) {}
   }
+  /* Print Station (db/45): station chuna ho to kaagaz queue mein jata hai, warna purana browser print */
+  function psPrint(container, oldTitle, oldTop) {
+    if (window.PS) PS.print({ container:container, title:document.title, format:'a4', kind:'doc',
+                              fallback:function () { printWhenReady(container); },
+                              after:function () { restorePrintTitle(oldTitle, oldTop); } });
+    else printWhenReady(container);
+  }
   function printWhenReady(container) {
     var img = container.querySelector('img');
     if (!img || img.complete) { window.print(); return; }
@@ -620,6 +628,7 @@
   function round2(n) { return Math.round((Number(n) || 0) * 100) / 100; }
 
   var toastT = null;
+  if (window.PS) PS.attach({ getSb:function () { return sb; }, toast:function (m, b) { toast(m, b); } });
   function toast(msg, bad) {
     var t = $('toast'); t.textContent = msg; t.classList.toggle('bad', !!bad); t.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('on'); }, 2600);
@@ -2648,7 +2657,7 @@
       restorePrintTitle(oldTitle, oldTopTitle);
       window.removeEventListener('afterprint', restore);
     });
-    printWhenReady($('sheet'));
+    psPrint($('sheet'), oldTitle, oldTopTitle);
   }
 
   function openReturnRec(rr) { startReturn(rr.sale_id, rr); }
@@ -2736,7 +2745,7 @@
       restorePrintTitle(oldTitle, oldTopTitle);
       window.removeEventListener('afterprint', restore);
     });
-    printWhenReady($('sheet'));
+    psPrint($('sheet'), oldTitle, oldTopTitle);
   }
 
   /* ---------- cloud ---------- */

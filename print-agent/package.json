@@ -1,0 +1,11 @@
+{
+  "name": "oht-print-agent",
+  "version": "1.0.0",
+  "description": "OHT Accounting System - Print Station agent (queue se kaagaz utha kar local printer par chhaapta hai)",
+  "type": "module",
+  "main": "agent.mjs",
+  "scripts": { "start": "node agent.mjs", "printers": "node agent.mjs --list-printers", "test-page": "node agent.mjs --test-page" },
+  "dependencies": { "playwright-core": "^1.50.0" },
+  "optionalDependencies": { "pdf-to-printer": "^5.6.0" },
+  "engines": { "node": ">=18" }
+}

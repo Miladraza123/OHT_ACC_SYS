@@ -13,6 +13,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=2">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
 <script src="app-config.js"></script>
+<script src="print-station.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -2209,6 +2210,7 @@
   $('zFit').addEventListener('click', fit);
   window.addEventListener('resize', function () { fitMode ? fit() : applyZoom(); });
 
+  if (window.PS) PS.attach({ getSb:function () { return sb; }, toast:function (m, b) { syncNote(m, b ? '#9B2C2C' : '#4B6B3A'); } });
   var pageStyle = document.createElement('style');
   document.head.appendChild(pageStyle);
   function setPageRule() {
@@ -2230,7 +2232,12 @@
   $('pdPrint').addEventListener('click', function () {
     setPageRule();
     $('printOverlay').classList.remove('open');
-    setTimeout(function () { window.print(); }, 80);
+    setTimeout(function () {
+      /* Print Station (db/45): station chuna ho to sheet queue mein jati hai, warna purana browser print */
+      if (window.PS) PS.print({ container:$('sheet'), title:'Daily Register ' + (active || ''), format:'a4', kind:'daily',
+                                fallback:function () { window.print(); } });
+      else window.print();
+    }, 80);
   });
 
   /* ─── backup: save to a file ─── */
