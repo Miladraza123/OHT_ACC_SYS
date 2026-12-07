@@ -17,6 +17,8 @@ Har printer-laptop ek **Station** hota hai (jaise "Office", "Godown"). Kai stati
 
 ## 2. Station laptop par install (ek dafa)
 
+**Aasaan raasta (Windows):** `setup-windows.bat` double-click karein, wo `npm install` chalata hai, `config.json` bana kar Notepad mein kholta hai, aur printer ke naam dikhata hai. Phir neeche ke qadam 6-8.
+
 1. **Node.js** (version 18 ya naya) lagayein: https://nodejs.org  (LTS).
 2. **Google Chrome** (ya Microsoft Edge) laptop par hona chahiye.
 3. Is `print-agent` folder ko laptop par rakhein (jaise `C:\OHT\print-agent`).
