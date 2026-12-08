@@ -44,10 +44,10 @@ async function listPrinters() {
   const out = await sh('lpstat', ['-e']).catch(() => '');
   return out.split('\n').map(s => s.trim()).filter(Boolean);
 }
-async function sendToPrinter(file, printer, copies) {
+async function sendToPrinter(file, printer, copies, scale) {
   if (process.platform === 'win32') {
     const m = await import('pdf-to-printer'); const lib = m.default || m;
-    for (let i = 0; i < copies; i++) await lib.print(file, { printer, scale: 'noscale' });
+    for (let i = 0; i < copies; i++) await lib.print(file, { printer, scale: scale || 'noscale' });
     return;
   }
   await sh('lp', ['-d', printer, '-n', String(copies), '-o', 'print-scaling=none', file]);
@@ -104,7 +104,7 @@ async function renderPdf(cfg, job, outFile) {
       const h = await page.evaluate(() => { const r = document.querySelector('.receipt'); return r ? r.getBoundingClientRect().height : 0; });
       const mm = Math.max(40, Math.ceil(h / 96 * 25.4) + 3);
       await page.pdf({ path: outFile, width: '80mm', height: mm + 'mm', printBackground: true,
-                       margin: { top: '0', bottom: '0', left: '4mm', right: '4mm' } });
+                       margin: { top: '0', bottom: '0', left: (cfg.thermalLeftMm ?? 4) + 'mm', right: (cfg.thermalRightMm ?? 4) + 'mm' } });
     } else {
       await page.pdf({ path: outFile, preferCSSPageSize: true, printBackground: true });
     }
@@ -124,7 +124,7 @@ async function handleJob(cfg, rpc, job) {
       fs.mkdirSync(cfg.outputDir, { recursive: true });
       fs.copyFileSync(tmp, path.join(cfg.outputDir, safe(job.title) + '-' + job.format + '-' + job.id.slice(0, 8) + '.pdf'));
     } else {
-      await sendToPrinter(tmp, printer, copies);
+      await sendToPrinter(tmp, printer, copies, job.format === '80mm' ? (cfg.thermalScale || 'fit') : 'noscale');
     }
     await rpc('print_agent_finish', { p_station: cfg.stationId, p_secret: cfg.stationSecret, p_job: job.id, p_ok: true, p_error: null });
     log('OK   ', job.format, '"' + (job.title || '') + '"');
