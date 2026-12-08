@@ -38,16 +38,16 @@ function sh(cmd, args) {
 }
 async function listPrinters() {
   if (process.platform === 'win32') {
-    const { getPrinters } = await import('pdf-to-printer');
-    return (await getPrinters()).map(p => p.name);
+    const m = await import('pdf-to-printer'); const lib = m.default || m;
+    return (await lib.getPrinters()).map(p => p.name);
   }
   const out = await sh('lpstat', ['-e']).catch(() => '');
   return out.split('\n').map(s => s.trim()).filter(Boolean);
 }
 async function sendToPrinter(file, printer, copies) {
   if (process.platform === 'win32') {
-    const { print } = await import('pdf-to-printer');
-    for (let i = 0; i < copies; i++) await print(file, { printer, scale: 'noscale' });
+    const m = await import('pdf-to-printer'); const lib = m.default || m;
+    for (let i = 0; i < copies; i++) await lib.print(file, { printer, scale: 'noscale' });
     return;
   }
   await sh('lp', ['-d', printer, '-n', String(copies), '-o', 'print-scaling=none', file]);
