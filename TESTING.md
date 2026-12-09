@@ -135,6 +135,8 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.67 | **Print Station** (db/45 + `print-agent/README.md`): station laptop par agent chalayein; kisi dusre computer / mobile se koi bhi document → **Print** | Dialog: "Is device ke printer par" ya "Station …" (hara nishan = online). Station chunne par kaagaz station ke printer par chhapta hai; A4 aur 80mm dono; Delivery Challan, Return Challan, Invoice, Cutting Job, bill, party ledger, Daily Ledger |
 | 3.68 | Station laptop band karke print bhejein, phir on karein | Kaam queue mein rukta hai (Masters / Cutting → Print Queue), on hote hi chhap jata hai; hadd se purana ho to EXPIRE (hadd Print Queue → Stations mein), "Dobara" se phir bhej sakte hain |
 | 3.69 | Print Queue mein fail kaam | Wajah likhi hoti hai (jaise "printer set nahi"); Dobara / Cancel chalte hain |
+| 3.70 | Masters → Trial Balance → PDF / Print (Dono / Sirf Receivables / Sirf Payables) | Dr wale Receivables mein, Cr wale Payables mein; supplier ka advance Receivables mein ("advance diya"), customer ka advance Payables mein ("advance liya"); zero balance, bank, expense nahi; Total aur Net sahi |
+| 3.71 | Masters → Parties list ke tag | "THEY OWE / WE OWE" ki jagah har category mein "DR / CR" |
 
 ---
 
