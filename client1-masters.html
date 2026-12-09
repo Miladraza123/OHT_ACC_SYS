@@ -398,6 +398,14 @@
     .psheet .r { text-align:right; font-family:'IBM Plex Mono',monospace; }
     .psheet tfoot td { border-top:0.6mm solid #2A2620; border-bottom:none; font-weight:700;
                        font-size:12pt; padding-top:2.5mm; }
+    .psheet .rph { display:flex; justify-content:space-between; color:#fff; padding:2mm 3mm; font-weight:700;
+                   font-size:10pt; letter-spacing:.8px; text-transform:uppercase; margin-top:6mm; }
+    .psheet .rph.rc { background:#0B6E99; } .psheet .rph.py { background:#9B2C2C; }
+    .psheet .rpt { font-size:7.5pt; padding:.4mm 2mm; border-radius:3mm; font-weight:700; }
+    .psheet .rpt.c { background:#E3F1F7; color:#0B6E99; } .psheet .rpt.s { background:#F8E5E5; color:#9B2C2C; }
+    .psheet .rpn { font-size:8pt; color:#9C9384; font-style:italic; }
+    .psheet .rpnet { margin-top:7mm; border:0.6mm solid #2A2620; padding:2.5mm 3mm; display:flex;
+                     justify-content:space-between; font-weight:700; font-size:11.5pt; }
     .psheet .foot { margin-top:10mm; font-size:8.5pt; color:#4A4436; }
     .psheet tr { break-inside:avoid; }
     .psheet thead { display:table-header-group; }
@@ -907,6 +915,12 @@
     <div id="tbList" style="max-height:50vh;overflow:auto"></div>
     <div id="tbTotals" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--hair);
          font-size:13px;color:var(--slate);display:none"></div>
+    <div id="rpBtns" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:12px;color:var(--mute)">PDF / Print:</span>
+      <button class="btn" type="button" data-rp="both">Dono</button>
+      <button class="btn" type="button" data-rp="rec">Sirf Receivables</button>
+      <button class="btn" type="button" data-rp="pay">Sirf Payables</button>
+    </div>
     <div class="acts">
       <button class="btn" id="tbClose">Close</button>
     </div>
@@ -1735,14 +1749,14 @@
       if (!v) return '<div class="amt zero">\u2014<span class="tag">settled</span></div>';
       var isDr = v > 0;
       return '<div class="amt ' + (isDr ? 'dr' : 'cr') + '">' + fmt(Math.abs(v)) +
-             '<span class="tag">' + (isDr ? 'THEY OWE' : 'WE OWE') + '</span></div>';
+             '<span class="tag">' + (isDr ? 'DR' : 'CR') + '</span></div>';
     }
     // ledger abhi load nahi hui — filhaal sirf opening balance dikhayein (jaldi hi live number aa jayega)
     var v = Number(p.opening) || 0;
     if (!v) return '<div class="amt zero">—<span class="tag">no opening</span></div>';
     var dr = p.opening_side === 'dr';
     return '<div class="amt ' + (dr ? 'dr' : 'cr') + '">' + fmt(v) +
-           '<span class="tag">' + (dr ? 'THEY OWE' : 'WE OWE') + '</span></div>';
+           '<span class="tag">' + (dr ? 'DR' : 'CR') + '</span></div>';
   }
   function itemSub(i) {
     var bits = ['per ' + esc(i.unit || 'pcs')];
@@ -3928,6 +3942,72 @@
   });
   $('tbClose').addEventListener('click', function () { $('tbModal').classList.remove('on'); });
   $('tbBtn').addEventListener('click', openTrialBalance);
+
+  /* ---- Receivables & Payables PDF / print ----
+     Section party ki category se nahi, balance ki taraf se: Dr = lena (Receivables), Cr = dena (Payables).
+     Supplier ko diya advance Receivables mein, customer ka advance Payables mein; Type column se pehchan. */
+  function printRecPay(mode) {
+    var btns = document.querySelectorAll('#rpBtns button'); btns.forEach(function (b) { b.disabled = true; });
+    (led.loaded ? Promise.resolve() : loadLedgerData()).then(function () {
+      var rec = [], pay = [];
+      db.parties.forEach(function (p) {
+        if (CS_KINDS.indexOf(p.kind) < 0) return;
+        var v = r2(buildAccount(p).balance);
+        if (!v) return;                                   // zero balance chhupa do
+        (v > 0 ? rec : pay).push({ p:p, amt:Math.abs(v) });
+      });
+      var byAmt = function (a, b) { return b.amt - a.amt; };
+      rec.sort(byAmt); pay.sort(byAmt);
+      var tRec = rec.reduce(function (a, x) { return a + x.amt; }, 0);
+      var tPay = pay.reduce(function (a, x) { return a + x.amt; }, 0);
+      var want = { rec: mode !== 'pay', pay: mode !== 'rec' };
+      if ((want.rec ? rec.length : 0) + (want.pay ? pay.length : 0) === 0) { toast('Koi balance baaki nahi', true); return; }
+      function tag(k) {
+        var c = k === 'supplier' ? 's' : 'c';
+        return '<span class="rpt ' + c + '">' + esc(kindLabel(k)) + '</span>';
+      }
+      function section(list, total, cls, title, drcr, advKind, advTxt) {
+        var rows = list.map(function (x, i) {
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(x.p.name) +
+            (x.p.kind === advKind ? ' <span class="rpn">(' + advTxt + ')</span>' : '') + '</td>' +
+            '<td>' + tag(x.p.kind) + '</td><td>' + esc(x.p.phone || '—') + '</td>' +
+            '<td class="r">' + money(x.amt) + '</td></tr>';
+        }).join('');
+        if (!list.length) rows = '<tr><td colspan="5" style="color:#9C9384">Koi nahi</td></tr>';
+        return '<div class="rph ' + cls + '"><span>' + title + '</span><span>' + list.length +
+          (list.length === 1 ? ' party' : ' parties') + '</span></div>' +
+          '<table class="m"><colgroup><col style="width:9mm"><col><col style="width:30mm"><col style="width:30mm"><col style="width:36mm"></colgroup>' +
+          '<thead><tr><th>#</th><th>Party</th><th>Type</th><th>Phone</th><th class="r">Balance (' + drcr + ')</th></tr></thead>' +
+          '<tbody>' + rows + '</tbody><tfoot><tr><td></td><td class="k" colspan="3">Total ' +
+          (cls === 'rc' ? 'Receivable' : 'Payable') + '</td><td class="r v">' + money(total) + '</td></tr></tfoot></table>';
+      }
+      var c = defaultCompany(), ttl = mode === 'rec' ? 'Receivables' : mode === 'pay' ? 'Payables' : 'Receivables & Payables';
+      var net = r2(tRec - tPay);
+      $('psheet').innerHTML =
+        '<div class="hd">' +
+          (c && c.logo ? '<img src="' + esc(c.logo) + '" alt="">' : '') +
+          '<div><div class="firm">' + esc(c ? c.name : 'Report') + '</div>' +
+          (c ? '<div class="adr">' + [c.address, c.city, c.phone, c.ntn ? 'NTN ' + c.ntn : ''].filter(Boolean).map(esc).join('<br>') + '</div>' : '') +
+          '</div><div class="rt"><div class="ttl">' + esc(ttl) + '</div><div>As on ' + esc(dayText(today())) + '</div></div></div>' +
+        (want.rec ? section(rec, tRec, 'rc', 'Receivables', 'Dr', 'supplier', 'advance diya') : '') +
+        (want.pay ? section(pay, tPay, 'py', 'Payables', 'Cr', 'customer', 'advance liya') : '') +
+        (mode === 'both' ? '<div class="rpnet"><span>Net (Receivable − Payable)</span><span>' +
+          money(Math.abs(net)) + (net ? (net > 0 ? ' Dr' : ' Cr') : '') + '</span></div>' : '') +
+        '<div class="foot">Dr = lena · Cr = dena. Supplier ko diya advance Receivables mein, customer ka advance Payables mein aata hai. ' +
+          'Zero balance wali parties shamil nahi. Printed ' + dayText(today()) + '.</div>';
+      var oldTitle = document.title;
+      var oldTopTitle = (function () { try { return window.top && window.top !== window ? window.top.document.title : oldTitle; } catch (e) { return oldTitle; } })();
+      setPrintTitle(fileSafe(ttl.replace('&', 'and')) + '-' + fileDate(today()));
+      window.addEventListener('afterprint', function restore() {
+        restorePrintTitle(oldTitle, oldTopTitle); window.removeEventListener('afterprint', restore);
+      });
+      psPrint($('psheet'), oldTitle, oldTopTitle);
+    }).catch(function (e) { toast('Report nahi ban saki: ' + ((e && e.message) || ''), true); })
+      .then(function () { btns.forEach(function (b) { b.disabled = false; }); });
+  }
+  $('rpBtns').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-rp]'); if (b) printRecPay(b.getAttribute('data-rp'));
+  });
   $('psBtn').addEventListener('click', function () { if (window.PS) PS.openQueue(); });
 
   /* ---------- Period Lock — period_lock table set/dekhna ---------- */
