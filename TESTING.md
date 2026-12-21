@@ -137,6 +137,7 @@ Sirf tab jab client cutting ka kaam karta ho.
 | 3.69 | Print Queue mein fail kaam | Wajah likhi hoti hai (jaise "printer set nahi"); Dobara / Cancel chalte hain |
 | 3.70 | Masters → Trial Balance → PDF / Print (Dono / Sirf Receivables / Sirf Payables) | Dr wale Receivables mein, Cr wale Payables mein; supplier ka advance Receivables mein ("advance diya"), customer ka advance Payables mein ("advance liya"); zero balance, bank, expense nahi; Total aur Net sahi |
 | 3.71 | Masters → Parties list ke tag | "THEY OWE / WE OWE" ki jagah har category mein "DR / CR" |
+| 3.72 | Cutting → Party Coil Stock: vehicle number | Coil ki line mein width ke baad gaari ka number (Inward ke vehicle_no se); Print aur PDF mein "Vehicle" column; khali / transfer wali coil par kuch nahi; purani (aakhri 300 inward se bahar) coil par bhi aata hai |
 
 ---
 

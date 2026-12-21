@@ -905,6 +905,29 @@
   var inwards = [], coils = [], jobs = [], challans = [], returns = [],
       invoices = [], convs = [], ownCoils = [];
   var transfers = [], transfersMissing = false;   // coil_transfers (db/37)
+  /* Coil kis gaari par aayi thi — Inward ka vehicle_no. Aakhri 300 inward `inwards` mein hote hain;
+     us se purani coils ke liye alag se mangwa lete hain. Mile na to bas khali (kuch nahi bigarta). */
+  var extraVeh = {};
+  function vehOf(c) {
+    if (!c || !c.inward_id) return '';
+    for (var i = 0; i < inwards.length; i++) if (inwards[i].id === c.inward_id) return String(inwards[i].vehicle_no || '').trim();
+    return String(extraVeh[c.inward_id] || '').trim();
+  }
+  function loadOldVehicles() {
+    var have = {}; inwards.forEach(function (i) { have[i.id] = 1; });
+    var need = [];
+    coils.forEach(function (c) { if (c.inward_id && !have[c.inward_id] && !(c.inward_id in extraVeh) && need.indexOf(c.inward_id) < 0) need.push(c.inward_id); });
+    var jobs_ = [];
+    for (var i = 0; i < need.length; i += 100) {
+      (function (chunk) {
+        jobs_.push(sb.from('material_inwards').select('id,vehicle_no').in('id', chunk).then(function (r) {
+          if (r.error) return;
+          (r.data || []).forEach(function (x) { extraVeh[x.id] = x.vehicle_no || ''; });
+        }, function () {}));
+      })(need.slice(i, i + 100));
+    }
+    return Promise.all(jobs_);
+  }
 
   /* ---------- helpers ---------- */
   function esc(s) {
@@ -1185,7 +1208,7 @@
       subOrders = r[8].error ? subOrders : (r[8].data || []);
       transfersMissing = !!(r[9] && r[9].error);
       transfers = (r[9] && !r[9].error) ? (r[9].data || []) : transfers;
-    }).then(loadReturnLinks);
+    }).then(loadOldVehicles).then(loadReturnLinks);
   }
 
   /* Material Return ka bill (db/43). Table na ho to yeh suhulat bas chup rehti hai. */
@@ -1477,7 +1500,7 @@
         (c.transfer_id ? '<div style="margin-top:4px">' + xferBadge(c) + '</div>' : '') +
         '<div class="nm" style="margin-top:3px">' + esc(nameOf(parties, c.party_id)) + '</div>' +
         '<div class="sub">' +
-        [c.material_type, c.grade, mm(c.thickness_mm), mm(c.width_mm)].filter(Boolean).map(esc).join(' \u00b7 ') +
+        [c.material_type, c.grade, mm(c.thickness_mm), mm(c.width_mm), vehOf(c)].filter(Boolean).map(esc).join(' \u00b7 ') +
         (c.party_coil_ref ? ' \u00b7 Ref ' + esc(c.party_coil_ref) : '') + '</div>' +
         coilBar(c) +
         '<div class="sub" style="margin-top:5px">Hamare paas <b class="kg">' + kg(phy) + '</b> \u00b7 ' +
@@ -1541,7 +1564,7 @@
   function coilCells(c) {
     return { serial:c.coil_serial || '', mat:[c.material_type, c.grade].filter(Boolean).join(' '),
              thk:c.thickness_mm == null || c.thickness_mm === '' ? '' : num(c.thickness_mm).toFixed(1),
-             wid:c.width_mm == null || c.width_mm === '' ? '' : num(c.width_mm).toFixed(1),
+             wid:c.width_mm == null || c.width_mm === '' ? '' : num(c.width_mm).toFixed(1), veh:vehOf(c),
              rec:kg(c.received_weight), raw:kg(c.raw_balance), fin:kg(pendOf(c)), phy:kg(c.physical_balance) };
   }
   function coilStockFile(d, ext) {
@@ -1563,20 +1586,20 @@
       html += '<div class="csband"><span>' + esc(g.name) + '</span><span class="csr">' + g.rows.length +
               ' coil · hamare paas ' + kg(g.tot.phy) + ' kg</span></div>' +
         '<table class="cs"><thead><tr><th class="c" style="width:7mm">#</th><th>Coil</th><th>Material</th>' +
-        '<th class="c" style="width:12mm">Thk</th><th class="c" style="width:14mm">Width</th>' +
+        '<th class="c" style="width:12mm">Thk</th><th class="c" style="width:14mm">Width</th><th style="width:20mm">Vehicle</th>' +
         '<th class="r" style="width:18mm">Received</th><th class="r" style="width:18mm">Bina kata</th>' +
         '<th class="r" style="width:16mm">Tayyar</th><th class="r" style="width:20mm">Hamare paas</th></tr></thead><tbody>' +
         g.rows.map(function (c, i) {
           var x = coilCells(c);
           return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(x.serial) + '</td><td>' + esc(x.mat) + '</td>' +
-            '<td class="c">' + esc(x.thk) + '</td><td class="c">' + esc(x.wid) + '</td>' +
+            '<td class="c">' + esc(x.thk) + '</td><td class="c">' + esc(x.wid) + '</td><td>' + esc(x.veh) + '</td>' +
             '<td class="r">' + x.rec + '</td><td class="r">' + x.raw + '</td><td class="r">' + x.fin +
             '</td><td class="r"><b>' + x.phy + '</b></td></tr>';
-        }).join('') + '</tbody><tfoot><tr><td colspan="5" class="k">' + esc(g.name) + ' total</td>' +
+        }).join('') + '</tbody><tfoot><tr><td colspan="6" class="k">' + esc(g.name) + ' total</td>' +
         '<td class="v">' + kg(g.tot.rec) + '</td><td class="v">' + kg(g.tot.raw) + '</td><td class="v">' + kg(g.tot.fin) +
         '</td><td class="v">' + kg(g.tot.phy) + '</td></tr></tfoot></table>';
     });
-    html += '<table class="cs csgrand"><tbody><tr><td colspan="5" class="k">KUL TOTAL · ' + d.groups.length +
+    html += '<table class="cs csgrand"><tbody><tr><td colspan="6" class="k">KUL TOTAL · ' + d.groups.length +
       (d.groups.length === 1 ? ' party' : ' parties') + ' · ' + d.nCoils + (d.nCoils === 1 ? ' coil' : ' coils') + '</td>' +
       '<td class="v" style="width:18mm">' + kg(d.grand.rec) + '</td><td class="v" style="width:18mm">' + kg(d.grand.raw) +
       '</td><td class="v" style="width:16mm">' + kg(d.grand.fin) + '</td><td class="v" style="width:20mm">' + kg(d.grand.phy) +
@@ -1636,12 +1659,13 @@
       doc.text(String(d.groups.length), W - M, y, { align:'right' }); doc.text(String(d.nCoils), W - M, y + 4.5, { align:'right' });
       y += 12;
 
-      var COLS = { 0:{ halign:'center', cellWidth:7 }, 3:{ halign:'center', cellWidth:12 }, 4:{ halign:'center', cellWidth:14 },
-                   5:{ halign:'right', cellWidth:20 }, 6:{ halign:'right', cellWidth:20 }, 7:{ halign:'right', cellWidth:18 },
-                   8:{ halign:'right', cellWidth:22 } };
-      var HEAD = [['#', 'COIL', 'MATERIAL', 'THK', 'WIDTH', 'RECEIVED', 'BINA KATA', 'TAYYAR', 'HAMARE PAAS']];
+      var COLS = { 0:{ halign:'center', cellWidth:7 }, 3:{ halign:'center', cellWidth:11 }, 4:{ halign:'center', cellWidth:13 },
+                   5:{ halign:'left', cellWidth:22 },
+                   6:{ halign:'right', cellWidth:19 }, 7:{ halign:'right', cellWidth:19 }, 8:{ halign:'right', cellWidth:17 },
+                   9:{ halign:'right', cellWidth:21 } };
+      var HEAD = [['#', 'COIL', 'MATERIAL', 'THK', 'WIDTH', 'VEHICLE', 'RECEIVED', 'BINA KATA', 'TAYYAR', 'HAMARE PAAS']];
       function rcell(v) { return { content:kg(v), styles:{ halign:'right' } }; }
-      function foot(label, t) { return [[{ content:label + ' total', colSpan:5, styles:{ halign:'right' } }, rcell(t.rec), rcell(t.raw), rcell(t.fin), rcell(t.phy)]]; }
+      function foot(label, t) { return [[{ content:label + ' total', colSpan:6, styles:{ halign:'right' } }, rcell(t.rec), rcell(t.raw), rcell(t.fin), rcell(t.phy)]]; }
       var STY = { font:'helvetica', fontSize:8.5, cellPadding:{ top:1.6, bottom:1.6, left:1.2, right:1.2 },
                   textColor:INK, lineColor:[203, 210, 217], lineWidth:0 };
       d.groups.forEach(function (g) {
@@ -1659,7 +1683,7 @@
           headStyles:{ fontSize:7, fontStyle:'bold', textColor:SOFT, lineWidth:{ bottom:0.35 }, lineColor:SOFT },
           body:g.rows.map(function (c, i) {
             var x = coilCells(c);
-            return [String(i + 1), x.serial, x.mat, x.thk, x.wid, x.rec, x.raw, x.fin,
+            return [String(i + 1), x.serial, x.mat, x.thk, x.wid, x.veh, x.rec, x.raw, x.fin,
                     { content:x.phy, styles:{ fontStyle:'bold' } }];
           }),
           bodyStyles:{ lineWidth:{ bottom:0.15 } },
@@ -1668,7 +1692,8 @@
           showFoot:'lastPage',
           didParseCell:function (h) {
             if (h.section === 'head' && (h.column.index === 1 || h.column.index === 2)) h.cell.styles.halign = 'left';
-            if (h.section === 'head' && h.column.index >= 5) h.cell.styles.halign = 'right';
+            if (h.section === 'head' && h.column.index >= 6) h.cell.styles.halign = 'right';
+            if (h.section === 'head' && h.column.index === 5) h.cell.styles.halign = 'left';
             if (h.section === 'head' && (h.column.index === 0 || h.column.index === 3 || h.column.index === 4)) h.cell.styles.halign = 'center';
           }
         });
@@ -1678,7 +1703,7 @@
       doc.autoTable({
         startY:y, margin:{ left:M, right:M, top:14, bottom:14 }, theme:'plain', styles:STY, columnStyles:COLS,
         body:[[{ content:'KUL TOTAL  ·  ' + d.groups.length + (d.groups.length === 1 ? ' party' : ' parties') + '  ·  ' +
-                         d.nCoils + (d.nCoils === 1 ? ' coil' : ' coils'), colSpan:5, styles:{ halign:'right' } },
+                         d.nCoils + (d.nCoils === 1 ? ' coil' : ' coils'), colSpan:6, styles:{ halign:'right' } },
                rcell(d.grand.rec), rcell(d.grand.raw), rcell(d.grand.fin), rcell(d.grand.phy)]],
         bodyStyles:{ fontStyle:'bold', lineWidth:{ top:0.6 }, lineColor:INK }
       });
