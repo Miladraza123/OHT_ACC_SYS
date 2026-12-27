@@ -1150,6 +1150,22 @@
     });
   }
 
+  /* Coils ki koi hadd nahi. Supabase ek dafa mein 1000 rows se zyada nahi deta (chup-chaap kaat deta
+     hai), is liye 1000-1000 ke panne mangwate hain jab tak chhota panna na aa jaye. mk() har dafa nayi
+     query banata hai. Koi panna fail ho to poora jawab error — aadhi list kabhi nahi dikhti. */
+  function allRows(mk) {
+    var PAGE_ROWS = 1000, out = [], seen = {};
+    function page(from) {
+      return mk().order('id').range(from, from + PAGE_ROWS - 1).then(function (r) {
+        if (r.error) return r;
+        var rows = r.data || [];
+        rows.forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; out.push(x); } });
+        return rows.length < PAGE_ROWS ? { data:out, error:null } : page(from + PAGE_ROWS);
+      });
+    }
+    return page(0);
+  }
+
   function loadDocs() {
     var jobs_ = can('cutting_job_view') || me.isAdmin;
     var q = [];
@@ -1157,7 +1173,7 @@
       ? sb.from('material_inwards').select('*').is('deleted_at', null).order('idate', { ascending:false }).order('created_at', { ascending:false }).limit(300)
       : Promise.resolve({ data:[] }));
     q.push(can('cutting_stock_view') || can('cutting_inward_view')
-      ? sb.from('coils').select('*').is('deleted_at', null).eq('ownership', 'party').order('received_date', { ascending:false }).limit(500)
+      ? allRows(function () { return sb.from('coils').select('*').is('deleted_at', null).eq('ownership', 'party').order('received_date', { ascending:false }); })
       : Promise.resolve({ data:[] }));
     q.push(jobs_
       ? sb.from('cutting_jobs').select('*').is('deleted_at', null).order('jdate', { ascending:false }).order('created_at', { ascending:false }).limit(300)
@@ -1175,7 +1191,7 @@
       ? sb.from('stock_conversions').select('*').is('deleted_at', null).order('cdate', { ascending:false }).order('created_at', { ascending:false }).limit(200)
       : Promise.resolve({ data:[] }));
     q.push(can('cutting_stock_view') || can('reports_view')
-      ? sb.from('coils').select('*').is('deleted_at', null).eq('ownership', 'own').order('received_date', { ascending:false }).limit(300)
+      ? allRows(function () { return sb.from('coils').select('*').is('deleted_at', null).eq('ownership', 'own').order('received_date', { ascending:false }); })
       : Promise.resolve({ data:[] }));
     q.push(hasSubOrders && (jobs_ || can('cutting_challan_view') || can('service_invoice_view'))
       ? sb.from('cutting_sub_orders').select('*').order('created_at', { ascending:false }).limit(3000)
